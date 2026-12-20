@@ -3,7 +3,7 @@
 Cloud worker berbasis **GitHub Actions** sebagai pengganti eksekusi berat di HP (Termux).
 
 ## Fitur
-- **`worker.yml`** — Runner serbaguna (`node`, `python`, `edge-tts`, atau `shell`) via `workflow_dispatch`.
+- **`worker.yml`** — Runner serbaguna (`all`, `node`, `python`, `edge-tts`, `ffmpeg`, atau `shell`) via `workflow_dispatch`.
 - **`edge-tts.yml`** — Generator audio Text-to-Speech (`edge-tts`) langsung di cloud (menghasilkan `.mp3` + `.vtt` subtitle sebagai artifact).
 - Folder `scripts/` untuk menaruh script Node.js / Python yang ingin dijalankan di cloud.
 
