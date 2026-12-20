@@ -1,0 +1,10 @@
+{
+  "name": "antygravity-worker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cloud worker runner (GitHub Actions) pengganti mesin HP",
+  "type": "module",
+  "scripts": {
+    "hello": "node scripts/hello.mjs"
+  }
+}

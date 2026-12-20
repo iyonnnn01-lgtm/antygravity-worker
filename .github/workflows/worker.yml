@@ -1,0 +1,112 @@
+name: Antygravity Cloud Worker
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "Jenis tugas yang akan dijalankan"
+        required: true
+        type: choice
+        default: "node"
+        options:
+          - node
+          - python
+          - edge-tts
+          - shell
+      script_path:
+        description: "Path script di repo (opsional, contoh: scripts/hello.mjs)"
+        required: false
+        type: string
+        default: ""
+      payload:
+        description: "Teks untuk edge-tts atau perintah/argumen tambahan"
+        required: false
+        type: string
+        default: "Halo dari antygravity cloud worker!"
+      voice:
+        description: "Voice untuk edge-tts (contoh: id-ID-ArdiNeural / id-ID-GadisNeural)"
+        required: false
+        type: string
+        default: "id-ID-ArdiNeural"
+
+jobs:
+  run-worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare output directory
+        run: mkdir -p output
+
+      - name: Setup Node.js & pnpm
+        if: inputs.task == 'node'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run Node.js task
+        if: inputs.task == 'node'
+        env:
+          SCRIPT_PATH: ${{ inputs.script_path }}
+          PAYLOAD: ${{ inputs.payload }}
+        run: |
+          if [ -n "$SCRIPT_PATH" ]; then
+            node "$SCRIPT_PATH"
+          else
+            node scripts/hello.mjs
+          fi
+
+      - name: Setup Python
+        if: inputs.task == 'python' || inputs.task == 'edge-tts'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Python task
+        if: inputs.task == 'python'
+        env:
+          SCRIPT_PATH: ${{ inputs.script_path }}
+          PAYLOAD: ${{ inputs.payload }}
+        run: |
+          if [ -n "$SCRIPT_PATH" ]; then
+            python "$SCRIPT_PATH"
+          else
+            python scripts/hello.py
+          fi
+
+      - name: Run edge-tts task
+        if: inputs.task == 'edge-tts'
+        env:
+          TTS_TEXT: ${{ inputs.payload }}
+          TTS_VOICE: ${{ inputs.voice }}
+        run: |
+          pip install --no-cache-dir edge-tts
+          edge-tts \
+            --voice "$TTS_VOICE" \
+            --text "$TTS_TEXT" \
+            --write-media output/speech.mp3 \
+            --write-subtitles output/speech.vtt
+          ls -lh output/
+
+      - name: Run shell command
+        if: inputs.task == 'shell'
+        env:
+          WORKER_CMD: ${{ inputs.payload }}
+        run: |
+          if [ -z "$WORKER_CMD" ]; then
+            echo "Payload perintah kosong."
+            exit 1
+          fi
+          bash -c "$WORKER_CMD"
+
+      - name: Upload output artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: worker-output
+          path: output/
+          if-no-files-found: warn
+          retention-days: 7

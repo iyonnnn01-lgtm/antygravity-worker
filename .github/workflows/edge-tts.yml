@@ -1,0 +1,69 @@
+name: Edge TTS Worker
+
+on:
+  workflow_dispatch:
+    inputs:
+      text:
+        description: "Teks yang akan diubah menjadi suara"
+        required: true
+        type: string
+        default: "Halo, ini suara dari edge-tts di cloud worker."
+      voice:
+        description: "Voice Microsoft Edge TTS"
+        required: true
+        type: choice
+        default: "id-ID-ArdiNeural"
+        options:
+          - id-ID-ArdiNeural
+          - id-ID-GadisNeural
+          - en-US-AriaNeural
+          - en-US-GuyNeural
+      rate:
+        description: "Kecepatan bicara (contoh: +0%, +10%, -10%)"
+        required: false
+        type: string
+        default: "+0%"
+      filename:
+        description: "Nama file output (tanpa ekstensi)"
+        required: false
+        type: string
+        default: "tts-output"
+
+jobs:
+  synthesize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install edge-tts
+        run: pip install --no-cache-dir edge-tts
+
+      - name: Generate audio & subtitles
+        env:
+          TTS_TEXT: ${{ inputs.text }}
+          TTS_VOICE: ${{ inputs.voice }}
+          TTS_RATE: ${{ inputs.rate }}
+          OUT_NAME: ${{ inputs.filename }}
+        run: |
+          mkdir -p output
+          SAFE_NAME=$(echo "$OUT_NAME" | tr -cd 'a-zA-Z0-9_-')
+          [ -z "$SAFE_NAME" ] && SAFE_NAME="tts-output"
+          edge-tts \
+            --voice "$TTS_VOICE" \
+            --rate="$TTS_RATE" \
+            --text "$TTS_TEXT" \
+            --write-media "output/${SAFE_NAME}.mp3" \
+            --write-subtitles "output/${SAFE_NAME}.vtt"
+          ls -lh output/
+
+      - name: Upload audio artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: edge-tts-output
+          path: output/
+          retention-days: 7
