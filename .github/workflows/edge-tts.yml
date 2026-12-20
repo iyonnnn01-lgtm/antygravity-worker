@@ -41,7 +41,9 @@ jobs:
           python-version: "3.12"
 
       - name: Install edge-tts
-        run: pip install --no-cache-dir edge-tts
+        run: |
+          pip install --no-cache-dir --upgrade edge-tts
+          edge-tts --version
 
       - name: Generate audio & subtitles
         env:

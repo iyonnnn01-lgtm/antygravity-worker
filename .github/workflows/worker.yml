@@ -7,8 +7,9 @@ on:
         description: "Jenis tugas yang akan dijalankan"
         required: true
         type: choice
-        default: "node"
+        default: "all"
         options:
+          - all
           - node
           - python
           - edge-tts
@@ -41,18 +42,25 @@ jobs:
       - name: Prepare output directory
         run: mkdir -p output
 
-      - name: Setup Node.js & pnpm
-        if: inputs.task == 'node'
+      - name: Setup Node.js latest & pnpm
+        if: inputs.task == 'all' || inputs.task == 'node'
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "latest"
+          check-latest: true
+
+      - name: Install pnpm
+        if: inputs.task == 'all' || inputs.task == 'node'
+        run: npm install -g pnpm
 
       - name: Run Node.js task
-        if: inputs.task == 'node'
+        if: inputs.task == 'all' || inputs.task == 'node'
         env:
           SCRIPT_PATH: ${{ inputs.script_path }}
           PAYLOAD: ${{ inputs.payload }}
         run: |
+          node -v
+          pnpm -v
           if [ -n "$SCRIPT_PATH" ]; then
             node "$SCRIPT_PATH"
           else
@@ -60,17 +68,24 @@ jobs:
           fi
 
       - name: Setup Python
-        if: inputs.task == 'python' || inputs.task == 'edge-tts'
+        if: inputs.task == 'all' || inputs.task == 'python' || inputs.task == 'edge-tts'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
+      - name: Install edge-tts
+        if: inputs.task == 'all' || inputs.task == 'edge-tts'
+        run: |
+          pip install --no-cache-dir --upgrade edge-tts
+          edge-tts --version
+
       - name: Run Python task
-        if: inputs.task == 'python'
+        if: inputs.task == 'all' || inputs.task == 'python'
         env:
           SCRIPT_PATH: ${{ inputs.script_path }}
           PAYLOAD: ${{ inputs.payload }}
         run: |
+          python --version
           if [ -n "$SCRIPT_PATH" ]; then
             python "$SCRIPT_PATH"
           else
@@ -78,18 +93,27 @@ jobs:
           fi
 
       - name: Run edge-tts task
-        if: inputs.task == 'edge-tts'
+        if: inputs.task == 'all' || inputs.task == 'edge-tts'
         env:
           TTS_TEXT: ${{ inputs.payload }}
           TTS_VOICE: ${{ inputs.voice }}
         run: |
-          pip install --no-cache-dir edge-tts
           edge-tts \
             --voice "$TTS_VOICE" \
             --text "$TTS_TEXT" \
             --write-media output/speech.mp3 \
             --write-subtitles output/speech.vtt
           ls -lh output/
+
+      - name: Save environment summary
+        if: inputs.task == 'all'
+        run: |
+          {
+            echo "Node.js: $(node -v)"
+            echo "pnpm: $(pnpm -v)"
+            echo "Python: $(python --version)"
+            echo "edge-tts: $(edge-tts --version)"
+          } | tee output/environment.txt
 
       - name: Run shell command
         if: inputs.task == 'shell'
