@@ -3,7 +3,8 @@
 Cloud worker berbasis **GitHub Actions** sebagai pengganti eksekusi berat di HP (Termux).
 
 ## Fitur
-- **`worker.yml`** — Runner serbaguna (`all`, `node`, `python`, `edge-tts`, `ffmpeg`, atau `shell`) via `workflow_dispatch`.
+- **`worker.yml`** — Runner serbaguna (`all`, `node`, `python`, `edge-tts`, `ffmpeg`, `yt-dlp`, `chrome`, atau `shell`) via `workflow_dispatch`.
+- **Tools terpasang di mode `all`**: Node.js terbaru, `pnpm`, Python 3.12, `edge-tts`, `ffmpeg`, `yt-dlp`, dan Google Chrome (+ ChromeDriver).
 - **`edge-tts.yml`** — Generator audio Text-to-Speech (`edge-tts`) langsung di cloud (menghasilkan `.mp3` + `.vtt` subtitle sebagai artifact).
 - Folder `scripts/` untuk menaruh script Node.js / Python yang ingin dijalankan di cloud.
 

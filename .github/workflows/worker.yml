@@ -14,6 +14,8 @@ on:
           - python
           - edge-tts
           - ffmpeg
+          - yt-dlp
+          - chrome
           - shell
       script_path:
         description: "Path script di repo (opsional, contoh: scripts/hello.mjs)"
@@ -69,7 +71,7 @@ jobs:
           fi
 
       - name: Setup Python
-        if: inputs.task == 'all' || inputs.task == 'python' || inputs.task == 'edge-tts'
+        if: inputs.task == 'all' || inputs.task == 'python' || inputs.task == 'edge-tts' || inputs.task == 'yt-dlp'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -79,6 +81,29 @@ jobs:
         run: |
           pip install --no-cache-dir --upgrade edge-tts
           edge-tts --version
+
+      - name: Install yt-dlp
+        if: inputs.task == 'all' || inputs.task == 'yt-dlp'
+        run: |
+          pip install --no-cache-dir --upgrade yt-dlp
+          yt-dlp --version
+
+      - name: Setup Google Chrome & ChromeDriver
+        id: setup-chrome
+        if: inputs.task == 'all' || inputs.task == 'chrome'
+        uses: browser-actions/setup-chrome@v2
+        with:
+          chrome-version: "stable"
+          install-chromedriver: true
+          install-dependencies: true
+
+      - name: Verify Google Chrome
+        if: inputs.task == 'all' || inputs.task == 'chrome'
+        env:
+          CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
+        run: |
+          "$CHROME_PATH" --version
+          chromedriver --version || true
 
       - name: Run Python task
         if: inputs.task == 'all' || inputs.task == 'python'
@@ -107,7 +132,7 @@ jobs:
           ls -lh output/
 
       - name: Install ffmpeg
-        if: inputs.task == 'all' || inputs.task == 'ffmpeg'
+        if: inputs.task == 'all' || inputs.task == 'ffmpeg' || inputs.task == 'yt-dlp'
         run: |
           if ! command -v ffmpeg >/dev/null 2>&1; then
             sudo apt-get update -qq
@@ -127,8 +152,37 @@ jobs:
           fi
           ls -lh output/
 
+      - name: Run yt-dlp task
+        if: inputs.task == 'yt-dlp'
+        env:
+          TARGET_URL: ${{ inputs.payload }}
+        run: |
+          if [[ "$TARGET_URL" == http://* || "$TARGET_URL" == https://* ]]; then
+            yt-dlp -P output --no-playlist "$TARGET_URL"
+          else
+            yt-dlp --version > output/yt-dlp-version.txt
+            cat output/yt-dlp-version.txt
+          fi
+          ls -lh output/
+
+      - name: Run Chrome task
+        if: inputs.task == 'chrome'
+        env:
+          CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
+          TARGET_URL: ${{ inputs.payload }}
+        run: |
+          if [[ "$TARGET_URL" == http://* || "$TARGET_URL" == https://* ]]; then
+            "$CHROME_PATH" --headless=new --no-sandbox --disable-gpu --screenshot=output/screenshot.png --window-size=1280,720 "$TARGET_URL"
+          else
+            "$CHROME_PATH" --version > output/chrome-version.txt
+            cat output/chrome-version.txt
+          fi
+          ls -lh output/
+
       - name: Save environment summary
         if: inputs.task == 'all'
+        env:
+          CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
         run: |
           {
             echo "Node.js: $(node -v)"
@@ -136,6 +190,9 @@ jobs:
             echo "Python: $(python --version)"
             echo "edge-tts: $(edge-tts --version)"
             echo "ffmpeg: $(ffmpeg -version | head -n 1)"
+            echo "yt-dlp: $(yt-dlp --version)"
+            echo "Chrome: $("$CHROME_PATH" --version)"
+            echo "ChromeDriver: $(chromedriver --version 2>/dev/null || echo 'N/A')"
           } | tee output/environment.txt
 
       - name: Run shell command
