@@ -6,6 +6,7 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { applyReferenceStyle } from "./style-adapter.js";
 
 const PALETTES = {
   "cyan-dark": {
@@ -484,6 +485,13 @@ async function initAssets() {
       model.scale.setScalar(scale);
       const center = box.getCenter(new THREE.Vector3());
       model.position.sub(center.multiplyScalar(scale));
+      // Automatically restyle external Objaverse / Sketchfab GLB to match reference visual theme
+      applyReferenceStyle(model, {
+        styleMode: config.styleMode || "pbr-studio",
+        accentHex: basePalette.accent,
+        secondaryHex: "#" + new THREE.Color(basePalette.secondary).getHexString(),
+        preserveColorWeight: Number(config.preserveColorWeight ?? 0.35),
+      });
       subjects.glb = model;
       heroRoot.add(model);
       customModelLoaded = true;

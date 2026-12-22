@@ -1,7 +1,11 @@
 {
   "title": "Antygravity Worker",
-  "subtitle": "Three.js r188 Cloud Render Kit",
+  "subtitle": "Three.js r188 Multi-Shot Kit",
   "palette": "cyan-dark",
   "cameraPreset": "dolly-orbit",
+  "styleMode": "pbr-studio",
+  "preserveColorWeight": 0.35,
+  "modelPath": "",
+  "hdrPath": "",
   "showSafeOverlay": true
 }

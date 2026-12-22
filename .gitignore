@@ -20,6 +20,11 @@ output/
 *.vtt
 *.wav
 
+# Downloaded 3D assets (keep manifests/READMEs, avoid bloating Git)
+threejs-kit/assets/*.glb
+threejs-kit/assets/*.gltf
+threejs-kit/assets/*.hdr
+
 # OS / editor
 .DS_Store
 Thumbs.db

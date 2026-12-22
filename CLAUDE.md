@@ -21,6 +21,7 @@ Read the relevant `SKILL.md` before executing each phase:
 | **`still-to-film`** | `skills/cinematic-skills/skills/still-to-film/SKILL.md` | 2.5D depth-parallax shots, film finishing, flash/loudness QA |
 | **`threejs-skills`** | `skills/threejs-skills/skills/threejs-*/SKILL.md` | 18 verified modules for `three@0.188.0`, WebGPU/TSL, shaders, lighting, loaders, R3F |
 | **`webapp-testing`** | `skills/webapp-testing/SKILL.md` | Playwright headless verification (`with_server.py`, screenshots, console error checks) |
+| **`asset-restyle`** | `skills/asset-restyle/SKILL.md` | Fetch `.glb` props/animals from **Hugging Face Objaverse (`allenai/objaverse`)** or **Sketchfab**, then restyle them to match the reference video via `threejs-kit/style-adapter.js` |
 
 ## Primary Pipeline Scripts (`scripts/`)
 - `scripts/transcribe_whisper.py` — Runs `faster-whisper` (CPU-fast, `word_timestamps=True`, optional `--engine groq`) on an `.mp3`/audio file → outputs `transcript.json`, `subtitles.srt`, `subtitles.vtt`, and `audio_envelope.json` (per-frame RMS energy for audio-reactive visuals).
@@ -31,6 +32,7 @@ Read the relevant `SKILL.md` before executing each phase:
 - `scripts/finish_grade.py` — Encodes frame sequence + original MP3 (or mixed audio) with `ffmpeg` H.264 `yuv420p`, vignette, subtle grain, color eq, optional cut SFX, and `-14 LUFS` `loudnorm`.
 - `scripts/compare_sheet.py` — Builds side-by-side `REF | REMAKE` QA contact sheet PNG.
 - `scripts/analyze_reference.py` & `scripts/aggregate_style_dna.py` — Batch Style DNA extraction across multiple reference videos.
+- `scripts/fetch_assets.py` — Search/download `.glb` 3D assets from Hugging Face `allenai/objaverse`, Sketchfab API (`SKETCHFAB_TOKEN` optional), or direct URL into `threejs-kit/assets/` + license manifest.
 
 ## Standard `mp3-to-video` Workflow for Claude
 1. Read `skills/mp3-to-video/SKILL.md` and `skills/cinematic-skills/skills/shot-director/SKILL.md`.

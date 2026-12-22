@@ -14,13 +14,14 @@ Tugas repo ini adalah menyediakan **peralatan & skill menyeluruh** — lalu **Cl
    - Merender paralel (hingga **20 worker GitHub Actions**) melalui Playwright Chromium + SwiftShader (`scripts/render_kit.py`).
    - Menggabungkan **MP3 asli**, grading sinematik, SFX cut, dan `-14 LUFS` `loudnorm` (`scripts/finish_grade.py`).
 
-## Skills Terpasang (`skills/`, 24 `SKILL.md`)
+## Skills Terpasang (`skills/`, 25 `SKILL.md`)
 1. **`mp3-to-video`** — Skill utama: ElevenLabs MP3 → Whisper word timestamps + audio envelope → Three.js r188 video.
-2. **`rea-video`** — Reverse-engineering video referensi shot-by-shot (`VIDEO.md`).
-3. **`claude-video`** — Pipeline `/watch` untuk membaca frame & transkrip video referensi.
-4. **`cinematic-skills`** — `shot-director` (shot list & kamera) dan `still-to-film` (2.5D depth parallax & QA).
-5. **`threejs-skills`** — 18 modul `SKILL.md` terverifikasi untuk **`three@0.188.0`**, WebGPU/TSL, lighting, shaders, loaders, & R3F.
-6. **`webapp-testing`** — Verifikasi web & Playwright (`scripts/with_server.py`).
+2. **`asset-restyle`** — Ambil `.glb` prop/hewan dari **Hugging Face Objaverse (`allenai/objaverse`)** & **Sketchfab**, lalu otomatis re-style ke tema visual video referensi (`style-adapter.js`).
+3. **`rea-video`** — Reverse-engineering video referensi shot-by-shot (`VIDEO.md`).
+4. **`claude-video`** — Pipeline `/watch` untuk membaca frame & transkrip video referensi.
+5. **`cinematic-skills`** — `shot-director` (shot list & kamera) dan `still-to-film` (2.5D depth parallax & QA).
+6. **`threejs-skills`** — 18 modul `SKILL.md` terverifikasi untuk **`three@0.188.0`**, WebGPU/TSL, lighting, shaders, loaders, & R3F.
+7. **`webapp-testing`** — Verifikasi web & Playwright (`scripts/with_server.py`).
 
 ## Script Utama (`scripts/`)
 - `transcribe_whisper.py` — `faster-whisper` (default lokal CPU, opsional `--engine groq`) + SRT/VTT + `audio_envelope.json`.
