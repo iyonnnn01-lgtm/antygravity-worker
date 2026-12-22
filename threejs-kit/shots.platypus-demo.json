@@ -1,0 +1,24 @@
+{
+  "source_method": "manual-claude-demo",
+  "duration": 2.0,
+  "width": 540,
+  "height": 960,
+  "fps_str": "60",
+  "shot_count": 1,
+  "cuts": [],
+  "shots": [
+    {
+      "id": "shot_01",
+      "start": 0.0,
+      "end": 2.0,
+      "duration": 2.0,
+      "camera": "dolly-in",
+      "subject": "platypus",
+      "transition": "cut",
+      "accentColor": "#f38112",
+      "callout": "",
+      "headline": "",
+      "subline": ""
+    }
+  ]
+}

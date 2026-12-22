@@ -8,6 +8,7 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { applyReferenceStyle } from "./style-adapter.js";
 import { buildStage } from "./stages.js";
+import { buildProceduralPlatypus } from "./procedural-models.js";
 
 const PALETTES = {
   "codebruh-warm": {
@@ -243,13 +244,32 @@ subjects["sphere-grid"] = sphereGrid;
 
 const heroRoot = new THREE.Group();
 scene.add(heroRoot);
-for (const group of Object.values(subjects)) {
-  applyReferenceStyle(group, {
-    styleMode,
-    accentHex: basePalette.accent,
-    secondaryHex: "#" + new THREE.Color(basePalette.secondary).getHexString(),
-    preserveColorWeight: 0.0,
-  });
+
+// Ground any object so its bottom (Box3.min.y) sits cleanly on floorTopY (no clipping/sinking!)
+const floorTopY = isToon ? groundY + 0.08 : groundY;
+function alignToFloor(obj) {
+  obj.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(obj);
+  if (isFinite(box.min.y)) {
+    obj.position.y -= box.min.y;
+  }
+}
+
+// Tier-2 procedural stylized animal fallback example (recognizable, grounded, blinking eyelids!)
+const platypusGroup = buildProceduralPlatypus();
+alignToFloor(platypusGroup);
+subjects.platypus = platypusGroup;
+
+for (const [name, group] of Object.entries(subjects)) {
+  if (name !== "platypus") {
+    applyReferenceStyle(group, {
+      styleMode,
+      accentHex: basePalette.accent,
+      secondaryHex: "#" + new THREE.Color(basePalette.secondary).getHexString(),
+      preserveColorWeight: 0.0,
+    });
+    alignToFloor(group);
+  }
   group.visible = false;
   heroRoot.add(group);
 }
@@ -371,12 +391,24 @@ window.__renderAt = function (timeSec) {
     grp.visible = key === activeSubjectKey;
   }
 
-  // Ground hero cleanly with subtle audio-reactive breathing
+  // Ground hero flush on floorTopY (prevents feet/base sinking into the pad)
   const energy = getAudioEnergy(timeSec);
-  heroRoot.scale.setScalar(1.0 + energy * 0.08);
-  heroRoot.position.y = groundY + 1.45 + Math.sin(timeSec * 1.4) * 0.09;
-  heroRoot.rotation.y = timeSec * 0.55;
-  contactShadow.scale.setScalar(1.0 - Math.sin(timeSec * 1.4) * 0.06);
+  const isPlatypus = activeSubjectKey === "platypus";
+  heroRoot.scale.setScalar(1.0 + energy * (isPlatypus ? 0.035 : 0.08));
+  heroRoot.position.y = floorTopY + (isPlatypus ? 0.0 : Math.sin(timeSec * 1.4) * 0.08);
+  heroRoot.rotation.y = isPlatypus ? Math.sin(timeSec * 0.9) * 0.25 : timeSec * 0.55;
+  contactShadow.scale.setScalar(isPlatypus ? 1.15 : 1.0 - Math.sin(timeSec * 1.4) * 0.05);
+
+  if (isPlatypus && platypusGroup.userData.lids) {
+    // Natural blink/close-eyes motion matching "if your platypus closes her eyes"
+    const blink = Math.max(0, Math.min(1, (timeSec - 0.85) / 0.55));
+    for (const lid of platypusGroup.userData.lids) {
+      lid.rotation.x = -0.9 + blink * 0.95;
+    }
+    if (platypusGroup.userData.tail) {
+      platypusGroup.userData.tail.rotation.y = Math.sin(timeSec * 2.2) * 0.08;
+    }
+  }
 
   if (subjects.rings.visible) {
     subjects.rings.children.forEach((child, i) => {
@@ -388,8 +420,8 @@ window.__renderAt = function (timeSec) {
   arrowGroup.rotation.y = timeSec * 1.25;
 
   // Sealed shot-director camera moves framed cleanly for vertical 9:16 stages
-  const baseDist = isPortrait ? 8.6 : 7.0;
-  const centerY = groundY + 1.35;
+  const baseDist = isPlatypus ? (isPortrait ? 7.4 : 6.0) : (isPortrait ? 8.6 : 7.0);
+  const centerY = isPlatypus ? floorTopY + 0.58 : groundY + 1.35;
   let radius = baseDist;
   let angle = -0.25 + eased * 0.5;
   let camY = centerY + (isPortrait ? 0.9 : 0.7);

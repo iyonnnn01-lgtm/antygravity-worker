@@ -1,53 +1,47 @@
 ---
 name: asset-restyle
-description: Fetch real 3D .glb object, prop, or animal shapes from Hugging Face Objaverse (allenai/objaverse) or downloadable Sketchfab models and automatically restyle them into the visual theme of a reference video inside threejs-kit using style-adapter.js (toon-outline, clay-matte, pbr-studio, neon-cyber, silhouette-glow). Use whenever a video needs realistic silhouettes or recognizable props/animals instead of generic primitive geometry.
+description: 4-tier asset sourcing & restyling skill. Searches Hugging Face Objaverse (allenai/objaverse), Poly Haven CC0, and downloadable Sketchfab models for real 3D .glb/.gltf objects, props, or animals — with strict fallback to building recognizable stylized procedural Three.js models (never abstract torus-knot placeholders!) or searching external CC0 libraries / 2D cutouts — and restyles every asset to match the reference video theme via style-adapter.js.
 license: MIT
 ---
 
-# asset-restyle
+# asset-restyle (4-Tier Sourcing & Restyling)
 
-Pure Three.js primitives are great for abstract motion graphics, UI, and rings — but weak for recognizable **animals, characters, vehicles, and everyday props**. Use this skill to pull real **base geometry (`.glb`)** from **Objaverse (Hugging Face)** or **Sketchfab (downloadable)**, then **override its shaders/materials** so every asset matches the exact visual style of the reference video.
+**Hard Rule:** **NEVER** render an abstract primitive (`TorusKnotGeometry`, `IcosahedronGeometry`, cubes) as a stand-in when the script/narration mentions a concrete **animal, person, vehicle, or everyday prop** (e.g., platypus, tiger, drone, ATM, grill).
 
-## Supported Sources
-1. **Hugging Face — Objaverse (`allenai/objaverse`)**: 800K+ 3D `.glb` objects indexed across 1,156 LVIS categories (requires `pip install objaverse`).
-2. **Sketchfab (downloadable filter)**: `https://sketchfab.com/search?features=downloadable&type=models` (set `SKETCHFAB_TOKEN` in environment/Secrets for automated API download, or download manually into `threejs-kit/assets/`).
-3. **Direct `.glb` URL**: any verified CC0/CC-BY/MIT `.glb` URL.
+## 4-Tier Asset Fallback Hierarchy
 
-## Workflow
+### Tier 1 — Auto-Fetch Real `.glb` / `.gltf` From Multiple Sources
+Run `--source all` to cascade automatically across **Objaverse (HF) → Poly Haven (CC0, no key) → Sketchfab**:
+```bash
+python scripts/fetch_assets.py --source all --query "duck" --limit 1
+# Or search specific sources:
+python scripts/fetch_assets.py --source objaverse --list-categories --query "duck"
+python scripts/fetch_assets.py --source polyhaven --query "barrel" --limit 1
+python scripts/fetch_assets.py --source sketchfab --query "platypus" --limit 2
+python scripts/fetch_assets.py --source url --url "https://example.com/model.glb" --name prop_name
+```
+Check other free CC0 sources if needed (verify license & credit authors in `manifest.json`):
+- **Poly Pizza** (`https://poly.pizza`) — low-poly stylized animals/props (great fit for `codebruh-toon`!)
+- **Quaternius / Kenney** — CC0 low-poly animal, character, & town packs
+- **Smithsonian 3D** — real scientific/museum objects
 
-1. **Search for matching categories before downloading**:
-   ```bash
-   python scripts/fetch_assets.py --source objaverse --list-categories --query "duck"
-   ```
+### Tier 2 — Build a Recognizable Stylized Procedural Three.js Model (Fallback When No GLB Exists)
+If Tier 1 returns `FALLBACK_REQUIRED`, **build the actual silhouette and anatomical parts yourself** in `threejs-kit/procedural-models.js` (just like `codebruh` uses rounded, charming, articulated low-poly characters!):
+- Combine clear recognizable parts: **torso, belly, head, snout/beak/ears, eyes + blinking eyelids, limbs/feet, tail** (see `buildProceduralPlatypus()` in `threejs-kit/procedural-models.js`).
+- Apply `codebruh-toon` cel-shading + crisp black ink hulls so it blends seamlessly with the stage.
+- **Auto-grounding**: compute `new THREE.Box3().setFromObject(model)` and lift `model.position.y` so `min.y` sits flush on `groundY + 0.08` (never floating or sinking!).
 
-2. **Download only the assets needed for the current story** (never commit huge unused batches into Git):
-   ```bash
-   # From Hugging Face Objaverse (saves to threejs-kit/assets/ + updates manifest.json)
-   python scripts/fetch_assets.py --source objaverse --query "duck" --limit 1
+### Tier 3 — 2D Transparent Cutout / SVG Sprite Inside the 3D Stage
+When a subject is too intricate to model procedurally quickly, use a clean transparent PNG/SVG cutout placed on an upright billboard plane inside the 3D cel-shaded stage with a soft flat contact shadow and subtle bobbing.
 
-   # From Sketchfab (requires SKETCHFAB_TOKEN for auto-download; without token prints links & licenses)
-   python scripts/fetch_assets.py --source sketchfab --query "platypus" --limit 2
+### Tier 4 — Ask the User
+If the subject is a specific branded product, person, or unique character, ask the user for a reference image or `.glb` file to place in `threejs-kit/assets/` or GitHub Release `refs-v1`.
 
-   # From direct .glb URL
-   python scripts/fetch_assets.py --source url --url "https://example.com/model.glb" --name prop_name
-   ```
-
-3. **Always verify license & attribution** inside `threejs-kit/assets/manifest.json` (`CC0` / `CC-BY` / `MIT`). Credit authors where required.
-
-4. **Restyle to match the reference video's visual theme**:
-   In `output/kit.config.json` (or per-shot in `shots.json`), set:
-   - `"modelPath": "./assets/<downloaded>.glb"`
-   - `"styleMode"`:
-     - **`toon-outline`** — Cel-shaded flat explainer style + dark crisp outlines (great for educational Shorts / animated stories)
-     - **`clay-matte`** — Soft pastel diorama / clay look
-     - **`pbr-studio`** — Sleek glossy studio PBR + `RoomEnvironment` / HDR reflections
-     - **`neon-cyber`** — Dark metallic hull + glowing emissive rim & edge lines + Bloom
-     - **`silhouette-glow`** — Dramatic mystery silhouette with glowing contour edges
-   - `"preserveColorWeight"`: `0.0` (100% reference palette override) to `0.6` (keeps partial original color cues like fur/beak contrast while harmonizing with the reference palette).
-
-5. **Inspect rendered keyframes via Playwright (`webapp-testing` / `render_kit.py`)** to confirm framing, silhouette clarity, outline weight, and lighting match the reference video before launching a full parallel render.
-
-## Rules
-- Never commit `SKETCHFAB_TOKEN` or `HF_TOKEN` into the repo — use GitHub Secrets or local env vars.
-- Keep `threejs-kit/assets/` lean; put large reusable packs in GitHub Release `refs-v1` instead of Git history.
-- Always run `applyReferenceStyle()` after loading any external `.glb` so mixed-source models share one cohesive visual identity.
+## Restyling Rules (`threejs-kit/style-adapter.js`)
+Always run `applyReferenceStyle()` on every external `.glb`/`.gltf` so mixed-source assets share ONE cohesive visual identity matching the reference video:
+- **`codebruh-toon`** *(default)* — bright 3-band cel-shading + dual black ink outlines (no bloom, no dark fog).
+- **`toon-outline`** — cel-shaded + dark edge outlines.
+- **`clay-matte`** — soft matte diorama/pastel clay.
+- **`pbr-studio`** — glossy studio PBR + `RoomEnvironment` / HDR.
+- **`neon-cyber`** — dark metallic hull + glowing emissive rim & edges + Bloom.
+- **`silhouette-glow`** — backlit silhouette with luminous contour.
