@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Antygravity Codebruh 3-Beat Showcase</title>
+    <link rel="stylesheet" href="../node_modules/@fontsource/inter/700.css" />
+    <link rel="stylesheet" href="../node_modules/@fontsource/inter/800.css" />
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body { width: 100%; height: 100%; overflow: hidden; background: #7ec4f2; font-family: "Inter", system-ui, sans-serif; }
+      canvas { display: block; width: 100%; height: 100%; }
+      .callout {
+        position: fixed;
+        top: 13%;
+        left: 50%;
+        transform: translateX(-50%) rotate(-4deg);
+        text-align: center;
+        text-transform: uppercase;
+        font-size: clamp(38px, 8.2vmin, 92px);
+        font-weight: 800;
+        line-height: 0.94;
+        letter-spacing: -0.02em;
+        color: #facc15;
+        -webkit-text-stroke: 8px #111827;
+        paint-order: stroke fill;
+        text-shadow: 0 7px 0 #111827, 0 12px 24px rgba(0, 0, 0, 0.32);
+        pointer-events: none;
+        display: none;
+        white-space: pre-line;
+      }
+      .badge { position: fixed; pointer-events: none; display: none; }
+      .captions {
+        position: fixed;
+        left: 50%;
+        top: 72%;
+        transform: translate(-50%, -50%);
+        max-width: 92%;
+        white-space: nowrap;
+        text-align: center;
+        font-size: clamp(32px, 6.4vmin, 84px);
+        font-weight: 800;
+        line-height: 1.02;
+        letter-spacing: -0.02em;
+        color: #ffffff;
+        -webkit-text-stroke: 7px #111827;
+        paint-order: stroke fill;
+        text-shadow: 0 5px 0 #111827, 0 8px 16px rgba(0, 0, 0, 0.28);
+        pointer-events: none;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "../node_modules/three/build/three.module.js",
+          "three/addons/": "../node_modules/three/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+    <div id="callout" class="callout"></div>
+    <div id="badge" class="badge"></div>
+    <div id="captions" class="captions"></div>
+    <script type="module" src="./showcase.js"></script>
+  </body>
+</html>

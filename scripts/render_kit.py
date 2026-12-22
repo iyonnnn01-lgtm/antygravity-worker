@@ -78,6 +78,7 @@ def main() -> None:
     parser.add_argument("--transcript", default="", help="Optional Whisper transcript.json (preferred for exact word timestamps)")
     parser.add_argument("--envelope", default="", help="Optional audio_envelope.json for audio-reactive animation")
     parser.add_argument("--kit-dir", default="threejs-kit", help="Path to threejs-kit directory")
+    parser.add_argument("--entry", default="index.html", help="HTML entry path relative to kit-dir (e.g. examples/showcase.html)")
     parser.add_argument("--config", default="output/kit.config.json", help="Optional override config JSON")
     parser.add_argument("--frames-dir", default="output/frames", help="Output frames directory")
     parser.add_argument("--shard-index", type=int, default=0, help="0-based shard index for parallel rendering")
@@ -147,7 +148,10 @@ def main() -> None:
     }
 
     server, port = start_static_server(kit_dir)
-    url = f"http://127.0.0.1:{port}/index.html"
+    safe_entry = args.entry.lstrip("/")
+    if ".." in safe_entry:
+        raise ValueError("Invalid --entry path")
+    url = f"http://127.0.0.1:{port}/{safe_entry}"
     console_errors: list[str] = []
     page_errors: list[str] = []
 

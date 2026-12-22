@@ -122,6 +122,11 @@ on:
         required: false
         type: boolean
         default: false
+      kit_entry:
+        description: "File HTML entry di threejs-kit (contoh: examples/showcase.html)"
+        required: false
+        type: string
+        default: "index.html"
       shots_override:
         description: "Path shots.json kustom di repo (opsional)"
         required: false
@@ -405,6 +410,7 @@ jobs:
           SHARD_INDEX: ${{ matrix.shard }}
           SHARD_COUNT: ${{ needs.prepare.outputs.effective_shards }}
           FRAME_FORMAT: ${{ inputs.frame_format }}
+          KIT_ENTRY: ${{ inputs.kit_entry }}
         run: |
           mkdir -p output/frames
           python scripts/render_kit.py \
@@ -412,6 +418,7 @@ jobs:
             --shots output/shots.json \
             --vtt output/vo.vtt \
             --kit-dir threejs-kit \
+            --entry "${KIT_ENTRY:-index.html}" \
             --config output/kit.config.json \
             --frames-dir output/frames \
             --shard-index "$SHARD_INDEX" \
