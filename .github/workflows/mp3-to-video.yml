@@ -101,6 +101,11 @@ on:
         required: false
         type: string
         default: ""
+      kit_entry:
+        description: "File HTML entry di threejs-kit (contoh: projects/drum-grill.html)"
+        required: false
+        type: string
+        default: "index.html"
       enable_postprocessing:
         description: "Aktifkan UnrealBloomPass (default false untuk codebruh-toon bersih)"
         required: false
@@ -325,6 +330,7 @@ jobs:
           SHARD_INDEX: ${{ matrix.shard }}
           SHARD_COUNT: ${{ needs.prepare.outputs.effective_shards }}
           FRAME_FORMAT: ${{ inputs.frame_format }}
+          KIT_ENTRY: ${{ inputs.kit_entry }}
         run: |
           mkdir -p output/frames
           python scripts/render_kit.py \
@@ -334,6 +340,7 @@ jobs:
             --transcript output/transcript.json \
             --envelope output/audio_envelope.json \
             --kit-dir threejs-kit \
+            --entry "${KIT_ENTRY:-index.html}" \
             --config output/kit.config.json \
             --frames-dir output/frames \
             --shard-index "$SHARD_INDEX" \
