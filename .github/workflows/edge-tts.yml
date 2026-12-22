@@ -29,6 +29,13 @@ on:
         type: string
         default: "tts-output"
 
+permissions:
+  contents: read
+
+concurrency:
+  group: edge-tts-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   synthesize:
     runs-on: ubuntu-latest

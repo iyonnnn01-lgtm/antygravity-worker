@@ -16,14 +16,13 @@ on:
           - ffmpeg
           - yt-dlp
           - chrome
-          - shell
       script_path:
-        description: "Path script di repo (opsional, contoh: scripts/hello.mjs)"
+        description: "Path script di folder scripts/ (opsional, contoh: scripts/hello.mjs)"
         required: false
         type: string
         default: ""
       payload:
-        description: "Teks untuk edge-tts atau perintah/argumen tambahan"
+        description: "Teks untuk edge-tts atau URL http(s) untuk yt-dlp / chrome"
         required: false
         type: string
         default: "Halo dari antygravity cloud worker!"
@@ -32,6 +31,13 @@ on:
         required: false
         type: string
         default: "id-ID-ArdiNeural"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: worker-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   run-worker:
@@ -60,11 +66,10 @@ jobs:
         if: inputs.task == 'all' || inputs.task == 'node'
         env:
           SCRIPT_PATH: ${{ inputs.script_path }}
-          PAYLOAD: ${{ inputs.payload }}
         run: |
           node -v
           pnpm -v
-          if [ -n "$SCRIPT_PATH" ]; then
+          if [ -n "$SCRIPT_PATH" ] && [[ "$SCRIPT_PATH" == scripts/*.mjs || "$SCRIPT_PATH" == scripts/*.js ]] && [[ "$SCRIPT_PATH" != *".."* ]]; then
             node "$SCRIPT_PATH"
           else
             node scripts/hello.mjs
@@ -109,10 +114,9 @@ jobs:
         if: inputs.task == 'all' || inputs.task == 'python'
         env:
           SCRIPT_PATH: ${{ inputs.script_path }}
-          PAYLOAD: ${{ inputs.payload }}
         run: |
           python --version
-          if [ -n "$SCRIPT_PATH" ]; then
+          if [ -n "$SCRIPT_PATH" ] && [[ "$SCRIPT_PATH" == scripts/*.py ]] && [[ "$SCRIPT_PATH" != *".."* ]]; then
             python "$SCRIPT_PATH"
           else
             python scripts/hello.py
@@ -140,16 +144,10 @@ jobs:
           fi
           ffmpeg -version | head -n 1
 
-      - name: Run ffmpeg task
+      - name: Run ffmpeg test tone
         if: inputs.task == 'ffmpeg'
-        env:
-          FFMPEG_CMD: ${{ inputs.payload }}
         run: |
-          if [ -n "$FFMPEG_CMD" ] && [ "$FFMPEG_CMD" != "Halo dari antygravity cloud worker!" ]; then
-            bash -c "$FFMPEG_CMD"
-          else
-            ffmpeg -y -f lavfi -i sine=frequency=440:duration=1 -q:a 9 output/ffmpeg-test.mp3
-          fi
+          ffmpeg -y -f lavfi -i sine=frequency=440:duration=1 -q:a 9 output/ffmpeg-test.mp3
           ls -lh output/
 
       - name: Run yt-dlp task
@@ -194,17 +192,6 @@ jobs:
             echo "Chrome: $("$CHROME_PATH" --version)"
             echo "ChromeDriver: $(chromedriver --version 2>/dev/null || echo 'N/A')"
           } | tee output/environment.txt
-
-      - name: Run shell command
-        if: inputs.task == 'shell'
-        env:
-          WORKER_CMD: ${{ inputs.payload }}
-        run: |
-          if [ -z "$WORKER_CMD" ]; then
-            echo "Payload perintah kosong."
-            exit 1
-          fi
-          bash -c "$WORKER_CMD"
 
       - name: Upload output artifact
         if: always()

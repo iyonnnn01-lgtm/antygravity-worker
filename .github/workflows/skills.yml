@@ -26,6 +26,13 @@ on:
         type: string
         default: ""
 
+permissions:
+  contents: read
+
+concurrency:
+  group: skills-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   run-skill:
     runs-on: ubuntu-latest
