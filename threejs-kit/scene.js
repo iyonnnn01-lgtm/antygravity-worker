@@ -78,6 +78,7 @@ const shots =
         },
       ];
 const captions = Array.isArray(bootstrap.captions) ? bootstrap.captions : [];
+const audioEnvelope = bootstrap.audioEnvelope || null;
 const basePalette = PALETTES[config.palette] || PALETTES["cyan-dark"];
 const isPortrait = spec.height > spec.width;
 
@@ -297,6 +298,15 @@ function getShotAt(timeSec) {
   return { shot: shots[shots.length - 1], index: shots.length - 1 };
 }
 
+function getAudioEnergy(timeSec) {
+  if (!audioEnvelope || !Array.isArray(audioEnvelope.values) || audioEnvelope.values.length === 0) {
+    return 0;
+  }
+  const envFps = Number(audioEnvelope.fps) || Number(spec.fps) || 30;
+  const idx = Math.max(0, Math.min(audioEnvelope.values.length - 1, Math.floor(timeSec * envFps)));
+  return Number(audioEnvelope.values[idx]) || 0;
+}
+
 function updateCaptions(timeSec, accentHex) {
   const active = captions.find((c) => timeSec >= c.start && timeSec <= c.end);
   if (!active || !Array.isArray(active.words) || active.words.length === 0) {
@@ -304,16 +314,29 @@ function updateCaptions(timeSec, accentHex) {
     return;
   }
   captionsEl.style.display = "block";
-  const cueDur = Math.max(0.05, active.end - active.start);
-  const wordIdx = Math.min(
-    active.words.length - 1,
-    Math.floor(((timeSec - active.start) / cueDur) * active.words.length)
-  );
+  const hasTimedWords = typeof active.words[0] === "object" && active.words[0] !== null;
+  let wordIdx = 0;
+  if (hasTimedWords) {
+    const found = active.words.findIndex((w) => timeSec >= w.start && timeSec <= w.end);
+    if (found >= 0) {
+      wordIdx = found;
+    } else {
+      const lastPast = active.words.reduce((acc, w, idx) => (timeSec >= w.start ? idx : acc), 0);
+      wordIdx = lastPast;
+    }
+  } else {
+    const cueDur = Math.max(0.05, active.end - active.start);
+    wordIdx = Math.min(
+      active.words.length - 1,
+      Math.floor(((timeSec - active.start) / cueDur) * active.words.length)
+    );
+  }
   captionsEl.innerHTML = active.words
-    .map((word, idx) => {
+    .map((entry, idx) => {
+      const wordText = hasTimedWords ? String(entry.word || "") : String(entry);
       const style = idx === wordIdx ? `color:${accentHex};` : "";
       const cls = idx === wordIdx ? "word active" : "word";
-      return `<span class="${cls}" style="${style}">${word.replace(/</g, "&lt;")}</span>`;
+      return `<span class="${cls}" style="${style}">${wordText.replace(/</g, "&lt;")}</span>`;
     })
     .join(" ");
 }
@@ -344,7 +367,13 @@ window.__renderAt = function (timeSec) {
     grp.visible = key === activeSubjectKey;
   }
 
-  // Hero & ambient motion
+  // Hero & ambient motion (modulated by ElevenLabs MP3 audio envelope when present)
+  const energy = getAudioEnergy(timeSec);
+  const pulse = 1.0 + energy * 0.14;
+  heroRoot.scale.setScalar(pulse);
+  glowMat.emissiveIntensity = 1.0 + energy * 0.9;
+  primaryMat.emissiveIntensity = 0.2 + energy * 0.35;
+
   heroRoot.rotation.y = timeSec * 0.62;
   heroRoot.rotation.x = Math.sin(timeSec * 0.7) * 0.16;
   heroRoot.position.y = Math.sin(timeSec * 1.15) * 0.16;

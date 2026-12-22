@@ -1,0 +1,381 @@
+name: MP3 to Video (Whisper + Three.js)
+
+on:
+  workflow_dispatch:
+    inputs:
+      audio_asset:
+        description: "Nama file MP3 di GitHub Release (contoh: voice.mp3)"
+        required: false
+        type: string
+        default: ""
+      release_tag:
+        description: "Tag GitHub Release berisi MP3"
+        required: false
+        type: string
+        default: "refs-v1"
+      audio_file:
+        description: "Atau path file MP3 di repo (contoh: inputs/voice.mp3)"
+        required: false
+        type: string
+        default: ""
+      width:
+        description: "Lebar video output (genap, mis. 1080 atau 1440)"
+        required: false
+        type: string
+        default: "1080"
+      height:
+        description: "Tinggi video output (genap, mis. 1920 atau 2560)"
+        required: false
+        type: string
+        default: "1920"
+      fps:
+        description: "FPS output (mis. 30, 60, atau 30000/1001)"
+        required: false
+        type: string
+        default: "30"
+      whisper_model:
+        description: "Model faster-whisper (small = cepat & akurat di CPU)"
+        required: true
+        type: choice
+        default: "small"
+        options:
+          - tiny
+          - base
+          - small
+          - medium
+      language:
+        description: "Bahasa audio (auto / id / en)"
+        required: false
+        type: string
+        default: "auto"
+      shards:
+        description: "Jumlah worker paralel render frame (maks 20)"
+        required: true
+        type: choice
+        default: "4"
+        options:
+          - "1"
+          - "2"
+          - "4"
+          - "8"
+          - "12"
+          - "16"
+          - "20"
+      frame_format:
+        description: "Format frame sementara"
+        required: true
+        type: choice
+        default: "jpg"
+        options:
+          - png
+          - jpg
+      max_duration:
+        description: "Batas durasi detik (0 = penuh sesuai durasi MP3)"
+        required: false
+        type: string
+        default: "0"
+      shots_override:
+        description: "Path shots.json buatan Claude di repo (opsional)"
+        required: false
+        type: string
+        default: ""
+      enable_postprocessing:
+        description: "Aktifkan UnrealBloomPass"
+        required: false
+        type: boolean
+        default: true
+      enable_grade:
+        description: "Aktifkan color grade, vignette & grain"
+        required: false
+        type: boolean
+        default: true
+      enable_sfx:
+        description: "Tambahkan SFX transisi halus di tiap cut"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mp3-to-video-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      shards_json: ${{ steps.compute_shards.outputs.shards_json }}
+      effective_shards: ${{ steps.compute_shards.outputs.effective_shards }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ffmpeg & faster-whisper
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+          pip install --no-cache-dir faster-whisper
+
+      - name: Fetch MP3 audio input
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUDIO_ASSET: ${{ inputs.audio_asset }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          AUDIO_FILE: ${{ inputs.audio_file }}
+        run: |
+          mkdir -p output
+          if [ -n "$AUDIO_ASSET" ]; then
+            mkdir -p _tmp_audio
+            gh release download "${RELEASE_TAG:-refs-v1}" --pattern "$AUDIO_ASSET" --dir _tmp_audio
+            cp "_tmp_audio/${AUDIO_ASSET}" output/input_audio.mp3
+            rm -rf _tmp_audio
+          elif [ -n "$AUDIO_FILE" ]; then
+            if [[ "$AUDIO_FILE" == *".."* ]] || [ ! -f "$AUDIO_FILE" ]; then
+              echo "Error: audio_file not found: $AUDIO_FILE"
+              exit 1
+            fi
+            cp "$AUDIO_FILE" output/input_audio.mp3
+          else
+            echo "Error: provide audio_asset (GitHub Release) or audio_file (repo path)."
+            exit 1
+          fi
+          ls -lh output/input_audio.mp3
+
+      - name: Transcribe MP3 with Whisper & compute audio envelope
+        env:
+          MODEL: ${{ inputs.whisper_model }}
+          LANG: ${{ inputs.language }}
+          FPS: ${{ inputs.fps }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          ENGINE="local"
+          if [ -n "$GROQ_API_KEY" ]; then ENGINE="groq"; fi
+          FPS_NUM=$(python -c "from fractions import Fraction; import os; print(float(Fraction(os.environ['FPS'])))")
+          python scripts/transcribe_whisper.py output/input_audio.mp3 \
+            --out-dir output \
+            --engine "$ENGINE" \
+            --model "$MODEL" \
+            --lang "$LANG" \
+            --fps "$FPS_NUM"
+
+      - name: Scaffold spec.json & shots.json
+        env:
+          WIDTH: ${{ inputs.width }}
+          HEIGHT: ${{ inputs.height }}
+          FPS: ${{ inputs.fps }}
+          MAX_DUR: ${{ inputs.max_duration }}
+          SHOTS_OVERRIDE: ${{ inputs.shots_override }}
+        run: |
+          python scripts/mp3_to_shots.py output/transcript.json \
+            --width "$WIDTH" \
+            --height "$HEIGHT" \
+            --fps "$FPS" \
+            --max-duration "${MAX_DUR:-0}" \
+            --out-dir output
+          if [ -n "$SHOTS_OVERRIDE" ] && [[ "$SHOTS_OVERRIDE" != *".."* ]] && [ -f "$SHOTS_OVERRIDE" ]; then
+            cp "$SHOTS_OVERRIDE" output/shots.json
+          fi
+
+      - name: Write kit.config.json
+        env:
+          ENABLE_POST: ${{ inputs.enable_postprocessing }}
+        run: |
+          python - <<'PY'
+          import json, os
+          cfg = {
+              "title": "",
+              "subtitle": "",
+              "palette": "cyan-dark",
+              "showSafeOverlay": True,
+              "postprocessing": os.environ.get("ENABLE_POST", "true").lower() == "true",
+              "bloomStrength": 0.42,
+              "modelPath": "",
+              "hdrPath": "",
+          }
+          with open("output/kit.config.json", "w", encoding="utf-8") as f:
+              json.dump(cfg, f, indent=2)
+          PY
+
+      - name: Compute parallel shard matrix
+        id: compute_shards
+        env:
+          REQUESTED_SHARDS: ${{ inputs.shards }}
+        run: |
+          python - <<'PY'
+          import json, os
+          spec = json.load(open("output/spec.json", encoding="utf-8"))
+          total = max(1, int(spec["total_frames"]))
+          req = max(1, min(20, int(os.environ.get("REQUESTED_SHARDS", "4"))))
+          eff = min(req, total)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"shards_json={json.dumps(list(range(eff)))}\n")
+              fh.write(f"effective_shards={eff}\n")
+          PY
+
+      - name: Upload prep bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: mp3-prep-bundle
+          path: output/
+          retention-days: 1
+
+  render:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: true
+      matrix:
+        shard: ${{ fromJson(needs.prepare.outputs.shards_json) }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download prep bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: mp3-prep-bundle
+          path: output/
+
+      - name: Setup Node.js latest & pnpm
+        uses: actions/setup-node@v4
+        with:
+          node-version: "latest"
+          check-latest: true
+
+      - name: Install pnpm & get store path
+        id: pnpm_store
+        run: |
+          npm install -g pnpm
+          echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm_store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('threejs-kit/package.json') }}
+          restore-keys: pnpm-${{ runner.os }}-
+
+      - name: Install Three.js r188 kit dependencies
+        working-directory: threejs-kit
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-v1
+
+      - name: Install Playwright Python & browser binaries
+        run: |
+          pip install --no-cache-dir playwright
+          playwright install chromium
+          playwright install-deps chromium
+
+      - name: Render shard ${{ matrix.shard }}
+        env:
+          SHARD_INDEX: ${{ matrix.shard }}
+          SHARD_COUNT: ${{ needs.prepare.outputs.effective_shards }}
+          FRAME_FORMAT: ${{ inputs.frame_format }}
+        run: |
+          mkdir -p output/frames
+          python scripts/render_kit.py \
+            --spec output/spec.json \
+            --shots output/shots.json \
+            --vtt output/subtitles.vtt \
+            --transcript output/transcript.json \
+            --envelope output/audio_envelope.json \
+            --kit-dir threejs-kit \
+            --config output/kit.config.json \
+            --frames-dir output/frames \
+            --shard-index "$SHARD_INDEX" \
+            --shard-count "$SHARD_COUNT" \
+            --format "$FRAME_FORMAT"
+
+      - name: Upload shard frames
+        uses: actions/upload-artifact@v4
+        with:
+          name: mp3-frames-shard-${{ matrix.shard }}
+          path: output/frames/
+          retention-days: 1
+
+  assemble:
+    needs: [prepare, render]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download prep bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: mp3-prep-bundle
+          path: output/
+
+      - name: Download & merge all rendered frame shards
+        uses: actions/download-artifact@v4
+        with:
+          pattern: mp3-frames-shard-*
+          merge-multiple: true
+          path: output/frames/
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ffmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+
+      - name: Finish, grade & mux original MP3 audio
+        env:
+          ENABLE_GRADE: ${{ inputs.enable_grade }}
+          ENABLE_SFX: ${{ inputs.enable_sfx }}
+          FRAME_FORMAT: ${{ inputs.frame_format }}
+        run: |
+          GRADE_FLAG=""
+          SFX_FLAG=""
+          if [ "$ENABLE_GRADE" = "true" ]; then GRADE_FLAG="--grade"; fi
+          if [ "$ENABLE_SFX" = "true" ]; then SFX_FLAG="--enable-sfx"; fi
+          python scripts/finish_grade.py \
+            --spec output/spec.json \
+            --shots output/shots.json \
+            --frames-dir output/frames \
+            --frame-ext "$FRAME_FORMAT" \
+            --ref-video output/input_audio.mp3 \
+            --audio-mode ref-audio \
+            $GRADE_FLAG \
+            $SFX_FLAG \
+            -o output/video.mp4
+          rm -rf output/frames output/input_audio.mp3
+          ls -lh output/
+
+      - name: Upload final MP3-to-Video artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mp3-to-video-output
+          path: output/
+          retention-days: 7

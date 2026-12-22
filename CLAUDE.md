@@ -1,0 +1,59 @@
+# CLAUDE.md — antygravity-worker Playbook
+
+This repository is a **complete video-production kit and Agent Skills pack** built for **Claude (Claude Code / compatible AI coding agents)**. You (Claude) are the director, 3D developer, and editor: use these skills, scripts, and cloud workflows to turn user inputs (especially **ElevenLabs `.mp3` audio** or **reference videos**) into finished MP4 videos.
+
+## Core Principles
+1. **No built-in TTS needed by default**: Users typically provide pre-generated audio (e.g., **ElevenLabs `.mp3`**). Always preserve the original audio track when assembling the final video.
+2. **Match target resolution & FPS exactly**: When a reference video is given, run `scripts/probe_spec.py` and keep the final render 100% locked to its resolution (rounded to even integers for H.264 `yuv420p`) and rational FPS (`r_frame_rate` / `avg_frame_rate`).
+3. **Deterministic frame rendering only**: Every Three.js animation must be driven purely by `window.__renderAt(timeSec)` — never `requestAnimationFrame`, `Date.now()`, `THREE.Clock`, or unseeded `Math.random()`.
+4. **Use modern Three.js r188 APIs**: Always check `skills/threejs-skills/skills/` before writing Three.js code. Use `HDRLoader` (not `RGBELoader`), `RoomEnvironment`, `GLTFLoader`, `EffectComposer` + `OutputPass`, and `preserveDrawingBuffer: true`.
+5. **Security**: Never commit API keys, cookies, or GitHub tokens. Optional keys (`GEMINI_API_KEY`, `GROQ_API_KEY`) must come from environment variables / GitHub Secrets.
+
+## Installed Skills (`skills/`)
+Read the relevant `SKILL.md` before executing each phase:
+
+| Skill | Path | When to Use |
+| :--- | :--- | :--- |
+| **`mp3-to-video`** | `skills/mp3-to-video/SKILL.md` | **Primary workflow**: turn an ElevenLabs `.mp3` into a synced multi-shot Three.js video using Whisper word timestamps + audio envelope |
+| **`rea-video`** | `skills/rea-video/skills/rea-video/SKILL.md` | Reverse-engineer a reference video shot-by-shot (`VIDEO.md`) |
+| **`claude-video`** | `skills/claude-video/skills/watch/SKILL.md` | Extract frames + transcript from a reference video to understand pacing & visuals |
+| **`shot-director`** | `skills/cinematic-skills/skills/shot-director/SKILL.md` | Design sealed 6-layer shot lists, camera moves, framing (9:16 vs 16:9), and rhythm |
+| **`still-to-film`** | `skills/cinematic-skills/skills/still-to-film/SKILL.md` | 2.5D depth-parallax shots, film finishing, flash/loudness QA |
+| **`threejs-skills`** | `skills/threejs-skills/skills/threejs-*/SKILL.md` | 18 verified modules for `three@0.188.0`, WebGPU/TSL, shaders, lighting, loaders, R3F |
+| **`webapp-testing`** | `skills/webapp-testing/SKILL.md` | Playwright headless verification (`with_server.py`, screenshots, console error checks) |
+
+## Primary Pipeline Scripts (`scripts/`)
+- `scripts/transcribe_whisper.py` — Runs `faster-whisper` (CPU-fast, `word_timestamps=True`, optional `--engine groq`) on an `.mp3`/audio file → outputs `transcript.json`, `subtitles.srt`, `subtitles.vtt`, and `audio_envelope.json` (per-frame RMS energy for audio-reactive visuals).
+- `scripts/mp3_to_shots.py` — Converts `transcript.json` + target `width`/`height`/`fps` into an editable `shots.json` scaffold and `spec.json`. **Claude should enrich `shots.json` and customize `threejs-kit/scene.js` to tell the actual story.**
+- `scripts/probe_spec.py` — Reads exact resolution, rational FPS, duration, and audio info from a reference video via `ffprobe` → `spec.json`.
+- `scripts/build_shots.py` — Extracts scene cuts & dominant accent colors from a reference video or `rea-video/breakdown.json` → `shots.json`.
+- `scripts/render_kit.py` — Serves `threejs-kit/`, injects `spec.json`, `shots.json`, captions (`.vtt` or `transcript.json`), and `audio_envelope.json`, launches Playwright Chromium (SwiftShader WebGL), and captures frames (`--shard-index` / `--shard-count` supported, `--format png|jpg`).
+- `scripts/finish_grade.py` — Encodes frame sequence + original MP3 (or mixed audio) with `ffmpeg` H.264 `yuv420p`, vignette, subtle grain, color eq, optional cut SFX, and `-14 LUFS` `loudnorm`.
+- `scripts/compare_sheet.py` — Builds side-by-side `REF | REMAKE` QA contact sheet PNG.
+- `scripts/analyze_reference.py` & `scripts/aggregate_style_dna.py` — Batch Style DNA extraction across multiple reference videos.
+
+## Standard `mp3-to-video` Workflow for Claude
+1. Read `skills/mp3-to-video/SKILL.md` and `skills/cinematic-skills/skills/shot-director/SKILL.md`.
+2. Transcribe & analyze the user's MP3:
+   ```bash
+   python scripts/transcribe_whisper.py input.mp3 --out-dir output --model small --fps 30
+   ```
+3. Generate the initial `spec.json` and `shots.json` draft:
+   ```bash
+   python scripts/mp3_to_shots.py output/transcript.json --width 1080 --height 1920 --fps 30 --out-dir output
+   ```
+4. **Direct the film**: edit `output/shots.json` (headlines, highlight keywords, camera moves, subjects, transitions, mood colors) and customize `threejs-kit/scene.js` (guided by `skills/threejs-skills/skills/`).
+5. **Quick QA first**: render a small preview/keyframe check via `render_kit.py` or Playwright screenshots and verify zero console/WebGL errors.
+6. **Render full video** (locally or via `.github/workflows/mp3-to-video.yml` with up to 20 parallel GitHub Actions shards).
+7. **Encode & finish** with the user's original MP3 intact:
+   ```bash
+   python scripts/finish_grade.py --spec output/spec.json --shots output/shots.json --frames-dir output/frames --ref-video input.mp3 --audio-mode ref-audio --grade --enable-sfx -o output/final.mp4
+   ```
+
+## GitHub Actions Cloud Workflows (`.github/workflows/`)
+- `mp3-to-video.yml` — End-to-end parallel MP3 → Whisper → Three.js render → MP4 using user's original MP3.
+- `remake.yml` — Reference video → `probe_spec.py` → parallel Three.js render → `compare_sheet.png`.
+- `analyze-batch.yml` — Parallel Style DNA analysis across videos uploaded to Release `refs-v1` (up to 2 GB/file) or `references/videos/`.
+- `skills.yml` — Verify/run installed skills.
+- `worker.yml` — General-purpose cloud tool runner.
+- `edge-tts.yml` — Optional TTS helper (only when the user doesn't bring their own MP3).

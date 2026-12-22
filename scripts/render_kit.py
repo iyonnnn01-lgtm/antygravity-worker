@@ -75,6 +75,8 @@ def main() -> None:
     parser.add_argument("--spec", default="output/spec.json", help="Path to spec.json from probe_spec.py")
     parser.add_argument("--shots", default="output/shots.json", help="Path to shots.json from build_shots.py")
     parser.add_argument("--vtt", default="output/vo.vtt", help="Optional VTT subtitles for animated captions")
+    parser.add_argument("--transcript", default="", help="Optional Whisper transcript.json (preferred for exact word timestamps)")
+    parser.add_argument("--envelope", default="", help="Optional audio_envelope.json for audio-reactive animation")
     parser.add_argument("--kit-dir", default="threejs-kit", help="Path to threejs-kit directory")
     parser.add_argument("--config", default="output/kit.config.json", help="Optional override config JSON")
     parser.add_argument("--frames-dir", default="output/frames", help="Output frames directory")
@@ -117,13 +119,31 @@ def main() -> None:
         kit_config = json.loads((kit_dir / "kit.config.json").read_text(encoding="utf-8"))
 
     shots_data = json.loads(shots_path.read_text(encoding="utf-8")) if shots_path.exists() else {"shots": []}
-    captions = parse_vtt(Path(args.vtt))
+    captions: list[dict] = []
+    if args.transcript and Path(args.transcript).exists():
+        tdata = json.loads(Path(args.transcript).read_text(encoding="utf-8"))
+        for seg in tdata.get("segments", []):
+            captions.append(
+                {
+                    "start": seg["start"],
+                    "end": seg["end"],
+                    "text": seg["text"],
+                    "words": seg.get("words") or seg["text"].split(),
+                }
+            )
+    if not captions:
+        captions = parse_vtt(Path(args.vtt))
+
+    audio_envelope = None
+    if args.envelope and Path(args.envelope).exists():
+        audio_envelope = json.loads(Path(args.envelope).read_text(encoding="utf-8"))
 
     bootstrap_payload = {
         "spec": spec,
         "config": kit_config,
         "shots": shots_data.get("shots", []),
         "captions": captions,
+        "audioEnvelope": audio_envelope,
     }
 
     server, port = start_static_server(kit_dir)
