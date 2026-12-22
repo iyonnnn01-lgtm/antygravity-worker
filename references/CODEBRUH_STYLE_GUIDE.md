@@ -34,7 +34,23 @@ Never leave a `.glb` asset floating in an empty void. Always anchor it in a buil
 - **`cutaway-pool`**: Cross-section soil/pool tank (underwater/burrow/hidden-mechanism explainers).
 - **`street-evening`**: Storefront tiles, warm teal wall, asphalt & string lights (ATMs, urban objects, night twists).
 
-## 5. Storyboarding & Camera Rules (with `shot-director`)
-- Keep camera crisp and readable: `dolly-in`, `orbit-right`, `orbit-left`, `push-low`, `crane-up`, `pull-back`.
+## 5. Measured Camera Grammar (Optical-Flow Analysis of 5 Reference Videos)
+Real dense optical-flow measurements across *Platypus, Drone, ATM PIN, Tiger,* and *Alien Cat*:
+- **Almost ZERO static frames (`0.0%` – `1.0%`)** — the camera **always breathes/glides** (`livingDrift: true` by default in `threejs-kit/camera-rig.js`).
+- **Move distribution**:
+  - **`push-in` / `pull-out` depth breathing: ~48%–62%** (4 of 5 videos open right at `t=0.25s` with a `push-in`!)
+  - **`pan` / `truck` lateral tracking: ~20%–35%**
+  - **`tilt` / `pedestal` / vertical swoops: ~11%–21%**
+  - **Orbit / roll: only ~1%–3.6%** (avoid dizzy 360° orbits or random barrel rolls!)
+- **Signature one-shot pose-to-pose transitions**: Hold/drift ~1.5s, then swoop smoothly in **`0.4s–0.75s` (`ease: "in-out-quint"`)** between camera angles (e.g., high top-down → low eye-level on *Drone* `40.37s→41.07s`) instead of hard cutting!
+- **Built-in presets in `threejs-kit/camera-rig.js`**:
+  - `codebruh-opener-push` — brisk opening push-in
+  - `codebruh-reveal-pull` — `ease-out-quart` pull-out revealing callouts/props
+  - `codebruh-high-to-low` — top-down → table/ground eye-level crane swoop
+  - `codebruh-track-follow` — living gentle side-track
+  - `codebruh-macro-inspect` — tight cutaway push into a mechanism
+  - `keyframes: [{t, pos, lookAt, fov, ease}, ...]` — continuous multi-beat one-shot camera flight!
+
+## 6. Storyboarding & Assets (with `shot-director` + `asset-restyle`)
 - Show **cutaways / cross-sections**, **arrows**, and **inset details** whenever explaining *how* something works.
-- Always fetch recognizable animals/props via `scripts/fetch_assets.py` (**Objaverse / Sketchfab**), then run `applyReferenceStyle(..., { styleMode: "codebruh-toon" })` so every external `.glb` looks hand-inked in the same world.
+- Always follow the **4-Tier Asset Fallback** in `skills/asset-restyle/SKILL.md` (Objaverse → Poly Haven CC0 → Sketchfab → recognizable procedural models in `procedural-models.js` / 2D cutout), then restyle with `applyReferenceStyle(..., { styleMode: "codebruh-toon" })`.

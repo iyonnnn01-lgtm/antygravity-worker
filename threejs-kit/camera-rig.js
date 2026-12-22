@@ -12,7 +12,9 @@ const EASINGS = {
   linear: (t) => t,
   "ease-in": (t) => t * t * t,
   "ease-out": (t) => 1 - Math.pow(1 - t, 3),
+  "ease-out-quart": (t) => 1 - Math.pow(1 - t, 4),
   smooth: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
+  "in-out-quint": (t) => (t < 0.5 ? 16 * t * t * t * t * t : 1 - Math.pow(-2 * t + 2, 5) / 2),
   snap: (t) => (t === 1 ? 1 : 1 - Math.pow(2, -10 * t)),
 };
 
@@ -253,6 +255,54 @@ function evalSingleMove(moveName, u, base) {
       break;
     }
 
+    // === Measured CODEBRUH signature camera moves (from optical-flow analysis of 5 videos) ===
+    // Opener push-in (4/5 videos open with continuous push-in right at t=0.25s)
+    case "codebruh-opener-push": {
+      const r = dist * (1.12 - u * 0.24);
+      const ang = -0.14 + u * 0.14;
+      camPos.set(Math.sin(ang) * r, centerY + 1.15 - u * 0.25, Math.cos(ang) * r);
+      target.set(0, centerY - 0.05, 0);
+      break;
+    }
+
+    // Fast ease-out pull-back reveal (Drone 2.0s->3.4s, ATM 33.7s->35.1s unveiling callout/punchline)
+    case "codebruh-reveal-pull": {
+      const k = EASINGS["ease-out-quart"](u);
+      const r = dist * (0.72 + k * 0.48);
+      const ang = 0.08 - k * 0.24;
+      camPos.set(Math.sin(ang) * r, centerY + 0.6 + k * 0.95, Math.cos(ang) * r);
+      target.set(0, centerY + k * 0.18, 0);
+      break;
+    }
+
+    // Signature high-to-low crane swoop (Drone 40.37s top-down -> 41.07s table eye-level)
+    case "codebruh-high-to-low": {
+      const k = EASINGS["in-out-quint"](Math.min(1, u * 1.18));
+      const r = dist * (0.86 + k * 0.18);
+      const y = centerY + 4.35 - k * 3.85;
+      const ang = -0.22 + k * 0.28;
+      camPos.set(Math.sin(ang) * r, y, Math.cos(ang) * r);
+      target.set(0, centerY - 0.06, 0);
+      break;
+    }
+
+    // Gentle living side-track (Platypus pool 49.9s->51.3s — never 0% static)
+    case "codebruh-track-follow": {
+      const sx = -1.25 + u * 2.5;
+      camPos.set(sx, centerY + 0.85 + Math.sin(u * Math.PI) * 0.12, dist * 0.96);
+      target.set(sx * 0.35, centerY, 0);
+      break;
+    }
+
+    // Macro cutaway push inside a detail/mechanism (ATM 62.5s->64.0s)
+    case "codebruh-macro-inspect": {
+      const r = dist * (0.82 - u * 0.26);
+      const ang = 0.18 - u * 0.22;
+      camPos.set(Math.sin(ang) * r, centerY + 0.45 + u * 0.18, Math.cos(ang) * r);
+      fov = baseFov * (0.96 - u * 0.12);
+      break;
+    }
+
     default: {
       const r = dist * (1.08 - u * 0.22);
       const ang = -0.18 + u * 0.24;
@@ -265,6 +315,64 @@ function evalSingleMove(moveName, u, base) {
 }
 
 /**
+ * Continuous pose-to-pose one-shot keyframe interpolation (codebruh's #1 signature:
+ * near-zero hard cuts, holding softly then swooping in-out-quint between camera poses).
+ */
+function evalKeyframes(keyframes, localT, defaultFov) {
+  const kfs = [...keyframes].sort((a, b) => Number(a.t || 0) - Number(b.t || 0));
+  if (localT <= Number(kfs[0].t || 0)) {
+    const k = kfs[0];
+    return {
+      camPos: new THREE.Vector3(...(k.pos || [0, 1, 9])),
+      target: new THREE.Vector3(...(k.lookAt || [0, 0, 0])),
+      fov: Number(k.fov ?? defaultFov),
+      rollRad: degToRad(Number(k.rollDeg || 0)),
+      whipIntensity: 0,
+    };
+  }
+  const last = kfs[kfs.length - 1];
+  if (localT >= Number(last.t || 0)) {
+    return {
+      camPos: new THREE.Vector3(...(last.pos || [0, 1, 9])),
+      target: new THREE.Vector3(...(last.lookAt || [0, 0, 0])),
+      fov: Number(last.fov ?? defaultFov),
+      rollRad: degToRad(Number(last.rollDeg || 0)),
+      whipIntensity: 0,
+    };
+  }
+  let a = kfs[0];
+  let b = kfs[1];
+  for (let i = 0; i < kfs.length - 1; i++) {
+    if (localT >= Number(kfs[i].t || 0) && localT <= Number(kfs[i + 1].t || 0)) {
+      a = kfs[i];
+      b = kfs[i + 1];
+      break;
+    }
+  }
+  const span = Math.max(0.01, Number(b.t || 0) - Number(a.t || 0));
+  const raw = (localT - Number(a.t || 0)) / span;
+  const easeFn = EASINGS[b.ease || "in-out-quint"] || EASINGS["in-out-quint"];
+  const k = easeFn(Math.max(0, Math.min(1, raw)));
+
+  const pa = new THREE.Vector3(...(a.pos || [0, 1, 9]));
+  const pb = new THREE.Vector3(...(b.pos || [0, 1, 9]));
+  const ta = new THREE.Vector3(...(a.lookAt || [0, 0, 0]));
+  const tb = new THREE.Vector3(...(b.lookAt || [0, 0, 0]));
+  const fa = Number(a.fov ?? defaultFov);
+  const fb = Number(b.fov ?? defaultFov);
+  const ra = degToRad(Number(a.rollDeg || 0));
+  const rb = degToRad(Number(b.rollDeg || 0));
+
+  return {
+    camPos: pa.lerp(pb, k),
+    target: ta.lerp(tb, k),
+    fov: fa + (fb - fa) * k,
+    rollRad: ra + (rb - ra) * k,
+    whipIntensity: 0,
+  };
+}
+
+/**
  * Compute full camera state for the active shot at local time localT.
  */
 export function evaluateCameraRig(shot, localT, shotDur, base) {
@@ -273,8 +381,11 @@ export function evaluateCameraRig(shot, localT, shotDur, base) {
   const u = easeFn(rawU);
 
   let state;
-  // 22. Combined move: staged sequence inside one continuous shot
-  if (Array.isArray(shot.stages) && shot.stages.length > 0) {
+  // Continuous pose-to-pose keyframes (highest priority when specified)
+  if (Array.isArray(shot.keyframes) && shot.keyframes.length >= 2) {
+    state = evalKeyframes(shot.keyframes, localT, base.baseFov);
+  } else if (Array.isArray(shot.stages) && shot.stages.length > 0) {
+    // 22. Combined move: staged sequence inside one continuous shot
     const stages = [...shot.stages].sort((a, b) => Number(a.at || 0) - Number(b.at || 0));
     let activeIdx = 0;
     for (let i = 0; i < stages.length; i++) {
@@ -286,7 +397,7 @@ export function evaluateCameraRig(shot, localT, shotDur, base) {
     const stageU = easeFn(Math.max(0, Math.min(1, (rawU - startAt) / Math.max(0.01, endAt - startAt))));
     state = evalSingleMove(cur.move || "dolly-in", stageU, base);
   } else {
-    state = evalSingleMove(shot.camera || "dolly-in", u, base);
+    state = evalSingleMove(shot.camera || "codebruh-opener-push", u, base);
   }
 
   // Optional explicit lens / Dutch angle / roll overrides
@@ -303,6 +414,12 @@ export function evaluateCameraRig(shot, localT, shotDur, base) {
     state.target.x += Number(shot.targetOffset[0]) || 0;
     state.target.y += Number(shot.targetOffset[1]) || 0;
     state.target.z += Number(shot.targetOffset[2]) || 0;
+  }
+
+  // Optional subtle living drift so frames are never 0% frozen (matches codebruh <1% static)
+  if (shot.livingDrift !== false && shot.camera !== "locked-off" && shot.camera !== "static") {
+    state.camPos.x += Math.sin(localT * 0.85) * 0.04;
+    state.camPos.y += Math.sin(localT * 0.62 + 0.9) * 0.03;
   }
 
   // Optional deterministic handheld modifier

@@ -1,0 +1,307 @@
+{
+  "measured_videos": 5,
+  "videos": [
+    {
+      "id": "codebruh_-_Don_t_give_your_Alien_Cat",
+      "duration_s": 101.45,
+      "fps": 60,
+      "samples": 361,
+      "cuts_detected": 3,
+      "move_distribution_pct": {
+        "push-in/zoom-in": 26,
+        "pan/truck-right": 20.1,
+        "pull-out/zoom-out": 18.4,
+        "pan/truck-left": 15.4,
+        "tilt/pedestal-down": 8.9,
+        "tilt/pedestal-up": 8.7,
+        "diagonal/orbit": 2.5
+      },
+      "median_flow_speed": 4.887,
+      "p90_flow_speed": 8.262,
+      "longest_moves": [
+        {
+          "move": "push-in/zoom-in",
+          "start": 14.75,
+          "dur_s": 2.5
+        },
+        {
+          "move": "push-in/zoom-in",
+          "start": 56,
+          "dur_s": 2.5
+        },
+        {
+          "move": "push-in/zoom-in",
+          "start": 0.25,
+          "dur_s": 2
+        },
+        {
+          "move": "pan/truck-right",
+          "start": 3,
+          "dur_s": 1.75
+        },
+        {
+          "move": "pan/truck-right",
+          "start": 17.25,
+          "dur_s": 1.75
+        },
+        {
+          "move": "pan/truck-left",
+          "start": 52.25,
+          "dur_s": 1.75
+        },
+        {
+          "move": "pan/truck-right",
+          "start": 8.75,
+          "dur_s": 1.25
+        },
+        {
+          "move": "pull-out/zoom-out",
+          "start": 12.5,
+          "dur_s": 1.25
+        }
+      ]
+    },
+    {
+      "id": "codebruh_-_Drone_propellers_do_NOT_a",
+      "duration_s": 96.13,
+      "fps": 60,
+      "samples": 361,
+      "cuts_detected": 2,
+      "move_distribution_pct": {
+        "pull-out/zoom-out": 25.1,
+        "push-in/zoom-in": 23.1,
+        "pan/truck-right": 14.2,
+        "pan/truck-left": 13.9,
+        "tilt/pedestal-up": 11.1,
+        "tilt/pedestal-down": 10,
+        "diagonal/orbit": 2.5
+      },
+      "median_flow_speed": 4.384,
+      "p90_flow_speed": 7.036,
+      "longest_moves": [
+        {
+          "move": "pull-out/zoom-out",
+          "start": 55.25,
+          "dur_s": 3
+        },
+        {
+          "move": "pan/truck-left",
+          "start": 75,
+          "dur_s": 2.75
+        },
+        {
+          "move": "pan/truck-right",
+          "start": 78.25,
+          "dur_s": 2.5
+        },
+        {
+          "move": "pull-out/zoom-out",
+          "start": 19,
+          "dur_s": 2
+        },
+        {
+          "move": "push-in/zoom-in",
+          "start": 37.5,
+          "dur_s": 2
+        },
+        {
+          "move": "push-in/zoom-in",
+          "start": 85.25,
+          "dur_s": 2
+        },
+        {
+          "move": "tilt/pedestal-down",
+          "start": 87.75,
+          "dur_s": 2
+        },
+        {
+          "move": "push-in/zoom-in",
+          "start": 0.25,
+          "dur_s": 1.75
+        }
+      ]
+    },
+    {
+      "id": "codebruh_-_If_your_Platypus_close_he",
+      "duration_s": 118.91,
+      "fps": 60,
+      "samples": 361,
+      "cuts_detected": 0,
+      "move_distribution_pct": {
+        "push-in/zoom-in": 24.9,
+        "pull-out/zoom-out": 24.7,
+        "pan/truck-right": 16.3,
+        "tilt/pedestal-up": 11.1,
+        "pan/truck-left": 10.2,
+        "tilt/pedestal-down": 8.9,
+        "diagonal/orbit": 3.6,
+        "static": 0.3
+      },
+      "median_flow_speed": 4.306,
+      "p90_flow_speed": 7.02,
+      "longest_moves": [
+        {
+          "move": "push-in/zoom-in",
+          "start": 84.5,
+          "dur_s": 4
+        },
+        {
+          "move": "push-in/zoom-in",
+          "start": 31.75,
+          "dur_s": 3.5
+        },
+        {
+          "move": "pull-out/zoom-out",
+          "start": 57,
+          "dur_s": 2.5
+        },
+        {
+          "move": "push-in/zoom-in",
+          "start": 38.5,
+          "dur_s": 1.75
+        },
+        {
+          "move": "pull-out/zoom-out",
+          "start": 82.5,
+          "dur_s": 1.75
+        },
+        {
+          "move": "pull-out/zoom-out",
+          "start": 35.25,
+          "dur_s": 1.5
+        },
+        {
+          "move": "tilt/pedestal-down",
+          "start": 43,
+          "dur_s": 1.5
+        },
+        {
+          "move": "pan/truck-left",
+          "start": 51.75,
+          "dur_s": 1.5
+        }
+      ]
+    },
+    {
+      "id": "codebruh_-_Why_your_ATM_PIN_only_has",
+      "duration_s": 80.19,
+      "fps": 60,
+      "samples": 320,
+      "cuts_detected": 21,
+      "move_distribution_pct": {
+        "push-in/zoom-in": 34.1,
+        "pull-out/zoom-out": 28.4,
+        "pan/truck-left": 13,
+        "pan/truck-right": 9,
+        "tilt/pedestal-down": 7.4,
+        "tilt/pedestal-up": 3.7,
+        "diagonal/orbit": 3.3,
+        "static": 1
+      },
+      "median_flow_speed": 6.161,
+      "p90_flow_speed": 9.397,
+      "longest_moves": [
+        {
+          "move": "pull-out/zoom-out",
+          "start": 48.25,
+          "dur_s": 2
+        },
+        {
+          "move": "push-in/zoom-in",
+          "start": 2.75,
+          "dur_s": 1.5
+        },
+        {
+          "move": "pull-out/zoom-out",
+          "start": 11.25,
+          "dur_s": 1.5
+        },
+        {
+          "move": "push-in/zoom-in",
+          "start": 15.75,
+          "dur_s": 1.5
+        },
+        {
+          "move": "pull-out/zoom-out",
+          "start": 17.25,
+          "dur_s": 1.5
+        },
+        {
+          "move": "push-in/zoom-in",
+          "start": 23.75,
+          "dur_s": 1.5
+        },
+        {
+          "move": "push-in/zoom-in",
+          "start": 31.5,
+          "dur_s": 1.5
+        },
+        {
+          "move": "pull-out/zoom-out",
+          "start": 39.25,
+          "dur_s": 1.5
+        }
+      ]
+    },
+    {
+      "id": "codebruh_-_Your_Tiger_secretly_LOVES",
+      "duration_s": 115.27,
+      "fps": 60,
+      "samples": 361,
+      "cuts_detected": 4,
+      "move_distribution_pct": {
+        "push-in/zoom-in": 46.2,
+        "pull-out/zoom-out": 12.9,
+        "tilt/pedestal-up": 12.3,
+        "pan/truck-right": 11.8,
+        "tilt/pedestal-down": 8.7,
+        "pan/truck-left": 7.3,
+        "diagonal/orbit": 0.8
+      },
+      "median_flow_speed": 4.412,
+      "p90_flow_speed": 7.452,
+      "longest_moves": [
+        {
+          "move": "push-in/zoom-in",
+          "start": 34.5,
+          "dur_s": 3.75
+        },
+        {
+          "move": "push-in/zoom-in",
+          "start": 0.25,
+          "dur_s": 3
+        },
+        {
+          "move": "tilt/pedestal-up",
+          "start": 12.75,
+          "dur_s": 2.5
+        },
+        {
+          "move": "push-in/zoom-in",
+          "start": 54.25,
+          "dur_s": 2.5
+        },
+        {
+          "move": "push-in/zoom-in",
+          "start": 72,
+          "dur_s": 2.5
+        },
+        {
+          "move": "push-in/zoom-in",
+          "start": 27.5,
+          "dur_s": 2.25
+        },
+        {
+          "move": "pull-out/zoom-out",
+          "start": 4,
+          "dur_s": 2
+        },
+        {
+          "move": "push-in/zoom-in",
+          "start": 21.25,
+          "dur_s": 2
+        }
+      ]
+    }
+  ]
+}
