@@ -7,7 +7,7 @@
 const BADGE_TEMPLATES = {
   red_x: { html: "✖", color: "#ef4444", size: "64px" },
   question: { html: "?", color: "#facc15", size: "72px" },
-  alert: { html: "!", color: "#facc15", size: "78px" },
+  alert: { html: "!", color: "#f97316", size: "78px" },
   ffwd: { html: "▶▶", color: "#ffffff", size: "52px" },
   rewind_vhs: { html: "◀◀", color: "#ffffff", size: "52px" },
 };

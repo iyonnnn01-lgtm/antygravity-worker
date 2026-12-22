@@ -1,5 +1,11 @@
 import * as THREE from "three";
 import { createToonMaterial, addInkOutline } from "../shaders/toon-outline.js";
+import {
+  createPaverTexture,
+  createWoodPlankTexture,
+  createPropBlurTexture,
+  createContactShadowDecal,
+} from "../shaders/procedural-textures.js";
 import { buildStageArchetype } from "../stages/stage-factory.js";
 import { createHumanRig, setHumanPose } from "../rigs/human-rig.js";
 import { createAnimalRig } from "../rigs/animal-rig.js";
@@ -11,15 +17,15 @@ import { renderBadgeElement } from "../overlays/explainer-hud.js";
 import { evaluateCameraRig } from "../camera-rig.js";
 
 /**
- * 3-Beat End-to-End Example demonstrating ALL modular codebruh-toon kit pieces:
- * - Beat 1 (0.0s–2.0s): Backyard stage + Human Rig (flannel) + Tiger Rig + Callout
- * - Beat 2 (2.0s–4.0s): Workbench stage + Quadcopter Drone + Dual 3D Torque Arrows (CCW/CW) + Counter Badge
- * - Beat 3 (4.0s–6.0s): Urban Street + X-Ray Cutaway ATM + Alien Rig + Beam Cone + Sparks VFX
+ * 3-Beat End-to-End Showcase (Upgraded Look-Dev Pass):
+ * - Warm sunlit PCFSoftShadowMap + ACESFilmicToneMapping + dark warm umber ink outlines
+ * - Procedural CanvasTextures on every large surface (>10% viewport)
+ * - Soft radial contact shadows grounding every hero character & machine
+ * - Full 9:16 horizontal framing so zero hero limbs, tails, or rotors ever crop!
  */
 
 const bootstrap = window.__KIT_BOOTSTRAP || {};
 const spec = bootstrap.spec || { width: 540, height: 960, fps: 60, fps_str: "60", duration: 6.0 };
-const isPortrait = spec.height > spec.width;
 
 const calloutEl = document.getElementById("callout");
 const badgeEl = document.getElementById("badge");
@@ -33,19 +39,35 @@ const renderer = new THREE.WebGLRenderer({
 });
 renderer.setPixelRatio(1);
 renderer.setSize(spec.width, spec.height, false);
-renderer.toneMapping = THREE.NoToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.02;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const camera = new THREE.PerspectiveCamera(40, spec.width / spec.height, 0.1, 160);
 
-function makeBrightScene(skyHex) {
+function makeWarmScene(skyHex, shadowSpan = 7.5) {
   const s = new THREE.Scene();
   s.background = new THREE.Color(skyHex);
-  s.add(new THREE.HemisphereLight(0xffffff, 0xb8c9a8, 1.38));
-  const sun = new THREE.DirectionalLight(0xfffbeb, 1.85);
-  sun.position.set(6, 12, 8);
+  s.add(new THREE.HemisphereLight(0xdceeff, 0x8d7b5e, 0.96));
+
+  const sun = new THREE.DirectionalLight(0xfff1d6, 2.05);
+  sun.position.set(6.5, 11.5, 7.5);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 36;
+  sun.shadow.camera.left = -shadowSpan;
+  sun.shadow.camera.right = shadowSpan;
+  sun.shadow.camera.top = shadowSpan;
+  sun.shadow.camera.bottom = -shadowSpan;
+  sun.shadow.bias = -0.0005;
+  sun.shadow.normalBias = 0.02;
   s.add(sun);
-  const fill = new THREE.DirectionalLight(0xdbeafe, 0.55);
-  fill.position.set(-6, 4, 6);
+
+  const fill = new THREE.DirectionalLight(0xcfe4fa, 0.42);
+  fill.position.set(-7, 4, 5);
   s.add(fill);
   return s;
 }
@@ -56,123 +78,268 @@ function alignToY(obj, targetY) {
   if (isFinite(box.min.y)) obj.position.y += targetY - box.min.y;
 }
 
+function makeAtmHeaderTexture() {
+  const cv = document.createElement("canvas");
+  cv.width = 512;
+  cv.height = 160;
+  const ctx = cv.getContext("2d");
+  ctx.fillStyle = "#1f3a5f";
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.strokeStyle = "#7ea8d4";
+  ctx.lineWidth = 8;
+  ctx.strokeRect(10, 10, cv.width - 20, cv.height - 20);
+  ctx.fillStyle = "#f8fafc";
+  ctx.font = "800 96px Inter, system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("ATM", cv.width / 2, cv.height / 2 + 4);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 // =========================================================
-// BEAT 1: Backyard + Human (flannel) + Tiger
+// BEAT 1: Backyard + Paver Patio + Human (flannel) + Tiger
 // =========================================================
 const st1 = buildStageArchetype("backyard", { timeOfDay: "day" });
-const scene1 = makeBrightScene(st1.skyHex);
+const scene1 = makeWarmScene(st1.skyHex, 8.5);
 scene1.add(st1.group);
 
-const patio = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.08, 12), createToonMaterial({ color: 0xc29e74 }));
-addInkOutline(patio, { creases: true, thickness: 0.01 });
-patio.position.set(0, st1.groundY + 0.04, 1.0);
+const paverTex = createPaverTexture({ repeatX: 2.5, repeatY: 4 });
+const patioTopY = st1.groundY + 0.08;
+const patio = new THREE.Mesh(
+  new THREE.BoxGeometry(7.2, 0.14, 13.5),
+  createToonMaterial({ color: 0xffffff, map: paverTex })
+);
+patio.receiveShadow = true;
+addInkOutline(patio, { hull: false, creases: true, thickness: 0.01, castShadow: false });
+patio.position.set(0, patioTopY - 0.07, 1.0);
 scene1.add(patio);
 
 const human = createHumanRig({ variant: "adult", outfit: "flannel" });
-human.position.set(-1.35, 0, -0.4);
-human.rotation.y = 0.5;
-alignToY(human, st1.groundY + 0.08);
+human.position.set(-1.35, 0, -0.35);
+human.rotation.y = 0.45;
+alignToY(human, patioTopY);
 scene1.add(human);
 
+const humanShadow = createContactShadowDecal({ radiusX: 0.56, radiusZ: 0.42, opacity: 0.34, y: patioTopY + 0.012 });
+humanShadow.position.x = human.position.x;
+humanShadow.position.z = human.position.z;
+scene1.add(humanShadow);
+
 const tiger = createAnimalRig("tiger");
-tiger.position.set(1.05, 0, 0.25);
-tiger.rotation.y = -0.75;
-alignToY(tiger, st1.groundY + 0.08);
+tiger.position.set(0.9, 0, 0.3);
+tiger.rotation.y = -0.82;
+alignToY(tiger, patioTopY);
 scene1.add(tiger);
 
+const tigerShadow = createContactShadowDecal({ radiusX: 1.25, radiusZ: 0.72, opacity: 0.36, y: patioTopY + 0.012 });
+tigerShadow.position.x = tiger.position.x;
+tigerShadow.position.z = tiger.position.z;
+tigerShadow.rotation.z = -0.5;
+scene1.add(tigerShadow);
+
 // =========================================================
-// BEAT 2: Workbench + Articulated Drone + Dual Torque Arrows
+// BEAT 2: Workbench + RC Controller + Drone + Spinning Props + Torque Arrows
 // =========================================================
 const st2 = buildStageArchetype("workbench_pegboard", { timeOfDay: "day" });
-const scene2 = makeBrightScene(st2.skyHex);
+const scene2 = makeWarmScene(st2.skyHex, 6.5);
 scene2.add(st2.group);
 
+// Small RC transmitter prop on upper-left of workbench (matching codebruh Drone reference!)
+const rc = new THREE.Group();
+const rcBody = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.28, 0.78), createToonMaterial({ color: 0x3b424c }));
+addInkOutline(rcBody, { hull: true, thickness: 0.03, castShadow: true });
+rc.add(rcBody);
+for (const sx of [-0.32, 0.32]) {
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.32, 8), createToonMaterial({ color: 0xc2cbd4 }));
+  addInkOutline(stick, { hull: true, thickness: 0.05, castShadow: false });
+  stick.position.set(sx, 0.26, 0);
+  rc.add(stick);
+}
+rc.position.set(-2.25, st2.groundY + 0.2, -2.5);
+rc.rotation.y = 0.42;
+scene2.add(rc);
+
+// Drone with plywood frame arms, tapered 2-blade propellers & radial blur discs
 const drone = new THREE.Group();
-const hub = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.34, 1.1), createToonMaterial({ color: 0x334155 }));
-addInkOutline(hub, { hull: true, thickness: 0.05 });
-drone.add(hub);
-const battery = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.24, 0.8), createToonMaterial({ color: 0x246bce }));
-addInkOutline(battery, { hull: true, thickness: 0.05 });
-battery.position.y = -0.26;
+const hubTex = createWoodPlankTexture({ base: "#c89b66", seam: "#6b4b2b", planks: 2, repeatX: 1, repeatY: 1, seed: 33 });
+const plate = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.14, 1.55), createToonMaterial({ color: 0xffffff, map: hubTex }));
+addInkOutline(plate, { hull: true, thickness: 0.025, castShadow: true });
+drone.add(plate);
+
+const fc = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.22, 0.76), createToonMaterial({ color: 0x334155 }));
+addInkOutline(fc, { hull: true, thickness: 0.03, castShadow: true });
+fc.position.y = 0.16;
+drone.add(fc);
+
+const battery = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.22, 0.78), createToonMaterial({ color: 0x3b648f }));
+addInkOutline(battery, { hull: true, thickness: 0.03, castShadow: true });
+battery.position.y = -0.18;
 drone.add(battery);
 
+const blurTex = createPropBlurTexture({ color: "#e5ecf4" });
 const props = [];
 const arrows = [];
 const armOffsets = [
-  [-1.35, -1.35, "ccw", 0x3aa8e8],
-  [1.35, -1.35, "cw", 0xf08a24],
-  [-1.35, 1.35, "cw", 0xf08a24],
-  [1.35, 1.35, "ccw", 0x3aa8e8],
+  [-1.25, -1.25, "ccw", 0x4ba0d4],
+  [1.25, -1.25, "cw", 0xe0823a],
+  [-1.25, 1.25, "cw", 0xe0823a],
+  [1.25, 1.25, "ccw", 0x4ba0d4],
 ];
 for (const [ax, az, dir, aCol] of armOffsets) {
-  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 1.9), createToonMaterial({ color: 0xc48a4f }));
-  addInkOutline(arm, { hull: true, thickness: 0.05 });
-  arm.position.set(ax * 0.5, 0, az * 0.5);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 1.78), createToonMaterial({ color: 0xffffff, map: hubTex }));
+  addInkOutline(arm, { hull: true, thickness: 0.028, castShadow: true });
+  arm.position.set(ax * 0.5, 0.02, az * 0.5);
   arm.rotation.y = Math.atan2(ax, az);
   drone.add(arm);
 
-  const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.36, 14), createToonMaterial({ color: 0x94a3b8 }));
-  addInkOutline(motor, { hull: true, thickness: 0.06 });
+  const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.34, 14), createToonMaterial({ color: 0x8e99a6 }));
+  addInkOutline(motor, { hull: true, thickness: 0.035, castShadow: true });
   motor.position.set(ax, 0.16, az);
   drone.add(motor);
 
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.04, 0.16), createToonMaterial({ color: 0xf38112 }));
-  addInkOutline(blade, { hull: true, thickness: 0.06 });
-  blade.position.set(ax, 0.38, az);
-  drone.add(blade);
-  props.push({ blade, dir });
+  const propGroup = new THREE.Group();
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.035, 0.13), createToonMaterial({ color: 0xd97834 }));
+  addInkOutline(blade, { hull: true, thickness: 0.04, castShadow: true });
+  const spinner = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.12, 10), createToonMaterial({ color: 0x434b54 }));
+  spinner.position.y = 0.05;
+  propGroup.add(blade, spinner);
+  propGroup.position.set(ax, 0.36, az);
+  drone.add(propGroup);
+  props.push({ propGroup, dir });
 
-  const arr = createCurvedArrow3D({ radius: 0.85, arcAngle: Math.PI * 1.15, direction: dir, color: aCol, tube: 0.055 });
-  arr.position.set(ax, 0.52, az);
+  // Translucent radial motion blur disc
+  const disc = new THREE.Mesh(
+    new THREE.CircleGeometry(0.62, 28),
+    new THREE.MeshBasicMaterial({ map: blurTex, transparent: true, opacity: 0.65, depthWrite: false, side: THREE.DoubleSide })
+  );
+  disc.rotation.x = -Math.PI / 2;
+  disc.position.set(ax, 0.355, az);
+  drone.add(disc);
+
+  const arr = createCurvedArrow3D({ radius: 0.78, arcAngle: Math.PI * 1.1, direction: dir, color: aCol, tube: 0.05 });
+  arr.position.set(ax, 0.56, az);
   drone.add(arr);
   arrows.push({ arr, dir });
 }
-drone.position.set(0, st2.groundY + 0.9, -0.3);
+drone.position.set(0, st2.groundY + 0.92, -0.35);
 scene2.add(drone);
 
+const droneShadow = createContactShadowDecal({ radiusX: 1.85, radiusZ: 1.65, opacity: 0.28, y: st2.groundY + 0.092 });
+droneShadow.position.set(0, st2.groundY + 0.092, -0.35);
+scene2.add(droneShadow);
+
 // =========================================================
-// BEAT 3: Urban Street + X-Ray Cutaway ATM + Alien + Beam + Sparks
+// BEAT 3: Urban Street + Recognizable X-Ray ATM + Alien + Soft Scan Cone + Constrained Sparks
 // =========================================================
 const st3 = buildStageArchetype("urban_street", { timeOfDay: "day" });
-const scene3 = makeBrightScene(st3.skyHex);
+const scene3 = makeWarmScene(st3.skyHex, 7.5);
 scene3.add(st3.group);
 
 const atm = new THREE.Group();
-const shell = new THREE.Mesh(new THREE.BoxGeometry(1.9, 3.0, 1.5), createToonMaterial({ color: 0x246bce }));
-shell.name = "atm_shell";
-addInkOutline(shell, { creases: true, thickness: 0.02 });
-shell.position.y = 1.5;
-atm.add(shell);
 
-const header = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.62, 1.6), createToonMaterial({ color: 0xf2c94c }));
-addInkOutline(header, { hull: true, thickness: 0.03 });
-header.position.y = 3.25;
+// Solid navy base & back wall so ATM reads unmistakably even in X-Ray mode
+const atmBase = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.24, 1.56), createToonMaterial({ color: 0x263547 }));
+addInkOutline(atmBase, { hull: true, thickness: 0.02, castShadow: true });
+atmBase.position.y = 0.12;
+atm.add(atmBase);
+
+const atmBack = new THREE.Mesh(new THREE.BoxGeometry(1.96, 2.86, 0.16), createToonMaterial({ color: 0x2c4b6e }));
+addInkOutline(atmBack, { creases: true, thickness: 0.015, castShadow: true });
+atmBack.position.set(0, 1.62, -0.68);
+atm.add(atmBack);
+
+// Left solid fascia with screen, keypad, card reader, cash slot
+const fascia = new THREE.Mesh(new THREE.BoxGeometry(0.88, 2.86, 1.48), createToonMaterial({ color: 0x3b648f }));
+addInkOutline(fascia, { creases: true, thickness: 0.015, castShadow: true });
+fascia.position.set(-0.56, 1.62, 0.02);
+atm.add(fascia);
+
+// Dark-navy "ATM" header signage (high contrast against yellow X-RAY CUTAWAY! callout)
+const header = new THREE.Mesh(
+  new THREE.BoxGeometry(2.08, 0.62, 1.6),
+  [
+    createToonMaterial({ color: 0x1f3a5f }),
+    createToonMaterial({ color: 0x1f3a5f }),
+    createToonMaterial({ color: 0x1f3a5f }),
+    createToonMaterial({ color: 0x1f3a5f }),
+    createToonMaterial({ color: 0xffffff, map: makeAtmHeaderTexture() }),
+    createToonMaterial({ color: 0x1f3a5f }),
+  ]
+);
+addInkOutline(header, { hull: true, thickness: 0.018, castShadow: true });
+header.position.y = 3.36;
 atm.add(header);
 
-// Cash stacks visible inside when X-Ray turns on!
+// Recessed glowing cyan LCD screen + bezel + keypad + card slot + dispenser lip
+const screen = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.48, 0.06), createToonMaterial({ color: 0x8fd3e8, bands: 2 }));
+addInkOutline(screen, { creases: true, thickness: 0.02, castShadow: false });
+screen.position.set(-0.56, 2.38, 0.77);
+const keypad = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 0.08), createToonMaterial({ color: 0xd0d7df, bands: 2 }));
+addInkOutline(keypad, { creases: true, thickness: 0.02, castShadow: false });
+keypad.position.set(-0.56, 1.82, 0.78);
+const slot = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.09, 0.08), createToonMaterial({ color: 0x1b2430, bands: 2 }));
+slot.position.set(-0.56, 1.44, 0.78);
+atm.add(screen, keypad, slot);
+
+// X-Ray translucent right shell covering internal cassette racks
+const shell = new THREE.Mesh(new THREE.BoxGeometry(1.12, 2.86, 1.48), createToonMaterial({ color: 0x457aa8 }));
+shell.name = "atm_shell";
+addInkOutline(shell, { hull: false, creases: true, color: 0x7fd4e8, thickness: 0.018, castShadow: false });
+shell.position.set(0.44, 1.62, 0.02);
+atm.add(shell);
+
+// Internal metallic shelf trays + banded cash stacks resting ON the shelves!
 for (let i = 0; i < 4; i++) {
-  const cash = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.28, 0.65), createToonMaterial({ color: 0x22c55e }));
-  addInkOutline(cash, { hull: true, thickness: 0.05 });
-  cash.position.set(0, 0.65 + i * 0.36, 0);
-  atm.add(cash);
+  const ty = 0.56 + i * 0.54;
+  const tray = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.07, 1.05), createToonMaterial({ color: 0x8e99a6 }));
+  addInkOutline(tray, { creases: true, thickness: 0.015, castShadow: false });
+  tray.position.set(0.42, ty, 0.0);
+  atm.add(tray);
+
+  const cash = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.24, 0.62), createToonMaterial({ color: 0x4f9d69 }));
+  addInkOutline(cash, { hull: true, thickness: 0.03, castShadow: false });
+  cash.position.set(0.42, ty + 0.16, 0.0);
+  const band = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.25, 0.64), createToonMaterial({ color: 0xf4ecd8, bands: 2 }));
+  band.position.set(0.42, ty + 0.16, 0.0);
+  atm.add(cash, band);
 }
-atm.position.set(-0.65, st3.groundY, -0.4);
+
+atm.position.set(-0.78, st3.groundY, -0.45);
 scene3.add(atm);
+
+const atmShadow = createContactShadowDecal({ radiusX: 1.45, radiusZ: 1.05, opacity: 0.32, y: st3.groundY + 0.012 });
+atmShadow.position.set(atm.position.x, st3.groundY + 0.012, atm.position.z);
+scene3.add(atmShadow);
 
 const atmCutaway = createCutawayController(atm, { xrayParts: ["atm_shell"] });
 
-const alien = createAlienRig({ scale: 0.98 });
-alien.position.set(1.45, 0, 0.15);
-alien.rotation.y = -0.55;
+const alien = createAlienRig({ scale: 0.92 });
+alien.position.set(1.55, 0, 0.35);
+alien.rotation.y = -0.68;
 alignToY(alien, st3.groundY);
 scene3.add(alien);
 
-const beam = createBeamCone({ topRadius: 0.4, bottomRadius: 1.9, height: 5.8, color: 0xfacc15, rings: 3, opacity: 0.26 });
-beam.position.set(1.45, st3.groundY + 5.8, 0.15);
+const alienShadow = createContactShadowDecal({ radiusX: 0.56, radiusZ: 0.42, opacity: 0.34, y: st3.groundY + 0.012 });
+alienShadow.position.set(alien.position.x, st3.groundY + 0.012, alien.position.z);
+scene3.add(alienShadow);
+
+// Soft Fresnel X-Ray scan beam extending well above top frustum, aimed at the ATM cutaway!
+const beam = createBeamCone({ topRadius: 0.55, bottomRadius: 1.85, height: 11.0, color: 0x7fd4e8, rings: 3, opacity: 0.3 });
+beam.position.set(atm.position.x + 0.42, st3.groundY + 11.0, atm.position.z);
 scene3.add(beam);
 
-const sparks = createParticleEmitter("weld_sparks", { seed: 42, spread: 1.1, rise: 1.4 });
-sparks.position.set(-0.65, st3.groundY + 1.2, 0.3);
+// Sparks strictly constrained inside the ATM cutaway box
+const sparks = createParticleEmitter("weld_sparks", {
+  seed: 42,
+  count: 14,
+  size: 0.055,
+  spread: 0.34,
+  rise: 0.95,
+  lifetime: 0.7,
+});
+sparks.position.set(atm.position.x + 0.42, st3.groundY + 0.95, atm.position.z + 0.1);
 scene3.add(sparks);
 
 // =========================================================
@@ -193,9 +360,9 @@ function popCallout(text, ageSec) {
     return;
   }
   const sp = Math.min(1, Math.max(0, ageSec / 0.22));
-  const sc = sp < 0.6 ? (sp / 0.6) * 1.18 : 1.18 - ((sp - 0.6) / 0.4) * 0.18;
+  const sc = sp < 0.6 ? (sp / 0.6) * 1.15 : 1.15 - ((sp - 0.6) / 0.4) * 0.15;
   calloutEl.textContent = text;
-  calloutEl.style.transform = `translateX(-50%) rotate(-4deg) scale(${sc.toFixed(3)})`;
+  calloutEl.style.transform = `translateX(-50%) rotate(-3deg) scale(${sc.toFixed(3)})`;
   calloutEl.style.display = "block";
 }
 
@@ -212,69 +379,69 @@ window.__renderAt = function (timeSec) {
   captionsEl.textContent = cap.text;
 
   if (timeSec < 2.0) {
-    // Beat 1: Backyard Human + Tiger (High-3/4 diagonal FOV 40°)
+    // Beat 1: Backyard Human + Tiger (pulled back so FULL tiger + curved tail stay inside 9:16 margins!)
     const lt = timeSec;
     setHumanPose(human, "point", lt);
-    if (tiger.userData?.tail) tiger.userData.tail.rotation.y = Math.sin(lt * 3.0) * 0.2;
+    if (tiger.userData?.tail) tiger.userData.tail.rotation.z = Math.sin(lt * 3.0) * 0.14;
     const camState = evaluateCameraRig(
       {
         keyframes: [
-          { t: 0.0, pos: [5.4, 5.1, 10.6], lookAt: [0.0, -0.1, -0.2], fov: 40, ease: "linear" },
-          { t: 2.0, pos: [2.8, 4.0, 8.8], lookAt: [0.1, -0.15, 0.0], fov: 39, ease: "smooth" },
+          { t: 0.0, pos: [5.2, 5.2, 13.0], lookAt: [-0.05, 0.2, -0.25], fov: 40, ease: "linear" },
+          { t: 2.0, pos: [3.2, 4.4, 11.4], lookAt: [0.0, 0.15, -0.15], fov: 39, ease: "smooth" },
         ],
       },
       lt,
       2.0,
-      { dist: 10, centerY: 0, baseFov: 40 }
+      { dist: 12, centerY: 0.2, baseFov: 40 }
     );
     applyCam(camState);
     popCallout("KIT DEMO\n1 / 3", lt);
-    renderBadgeElement(badgeEl, lt > 0.8 ? "question" : "", { xPercent: 72, yPercent: 34, ageSec: lt - 0.8 });
+    renderBadgeElement(badgeEl, lt > 0.7 ? "question" : "", { xPercent: 56, yPercent: 39, ageSec: lt - 0.7 });
     renderer.render(scene1, camera);
   } else if (timeSec < 4.0) {
-    // Beat 2: Workbench Drone + Dual Torque Arrows (codebruh high-to-low swoop)
+    // Beat 2: Workbench Drone + Dual Torque Arrows (ALL 4 rotors cleanly inside 9:16 viewport!)
     const lt = timeSec - 2.0;
-    for (const p of props) p.blade.rotation.y = (p.dir === "cw" ? -1 : 1) * lt * 22;
-    for (const a of arrows) a.arr.userData.update(lt, 2.2);
-    drone.position.y = st2.groundY + 0.95 + Math.sin(lt * 2.6) * 0.14;
+    for (const p of props) p.propGroup.rotation.y = (p.dir === "cw" ? -1 : 1) * lt * 24;
+    for (const a of arrows) a.arr.userData.update(lt, 2.1);
+    drone.position.y = st2.groundY + 0.94 + Math.sin(lt * 2.5) * 0.12;
     const camState = evaluateCameraRig(
       {
         keyframes: [
-          { t: 0.0, pos: [2.4, 6.4, 7.6], lookAt: [0, st2.groundY + 0.8, -0.3], fov: 40, ease: "linear" },
-          { t: 0.85, pos: [3.2, 1.35, 8.2], lookAt: [0, st2.groundY + 0.85, -0.3], fov: 39, ease: "in-out-quint" },
-          { t: 2.0, pos: [2.2, 1.65, 7.2], lookAt: [0, st2.groundY + 0.9, -0.3], fov: 38, ease: "smooth" },
+          { t: 0.0, pos: [2.6, 8.2, 11.2], lookAt: [0, st2.groundY + 0.7, -0.45], fov: 40, ease: "linear" },
+          { t: 0.9, pos: [3.1, 4.6, 11.8], lookAt: [0, st2.groundY + 0.72, -0.35], fov: 40, ease: "in-out-quint" },
+          { t: 2.0, pos: [2.2, 4.9, 10.6], lookAt: [0, st2.groundY + 0.76, -0.35], fov: 39, ease: "smooth" },
         ],
       },
       lt,
       2.0,
-      { dist: 8, centerY: 0, baseFov: 40 }
+      { dist: 11, centerY: 0, baseFov: 40 }
     );
     applyCam(camState);
     popCallout("OPPOSITE\nTORQUE!", lt);
-    renderBadgeElement(badgeEl, "counter", { label: "×4", xPercent: 76, yPercent: 30, ageSec: lt });
+    renderBadgeElement(badgeEl, "counter", { label: "×4", xPercent: 78, yPercent: 25, ageSec: lt });
     renderer.render(scene2, camera);
   } else {
-    // Beat 3: Urban Street + X-Ray Cutaway ATM + Alien + Beam + Sparks
+    // Beat 3: Urban Street + X-Ray Cutaway ATM + Alien + Soft Fresnel Beam on ATM + Sparks
     const lt = timeSec - 4.0;
     atmCutaway.setXRay(Math.min(1, lt * 1.4));
     beam.userData.update(lt);
     sparks.userData.update(lt);
-    alien.rotation.y = -0.55 + Math.sin(lt * 2.4) * 0.25;
+    alien.rotation.y = -0.68 + Math.sin(lt * 2.2) * 0.18;
     const camState = evaluateCameraRig(
       {
         keyframes: [
-          { t: 0.0, pos: [4.2, 4.4, 9.8], lookAt: [0.3, 0.3, 0], fov: 40, ease: "linear" },
-          { t: 1.1, pos: [2.6, 3.3, 8.1], lookAt: [0.2, 0.4, 0], fov: 39, ease: "smooth" },
-          { t: 2.0, pos: [5.0, 4.8, 10.8], lookAt: [0.35, 0.45, 0], fov: 41, ease: "ease-out-quart" },
+          { t: 0.0, pos: [4.2, 4.8, 12.2], lookAt: [0.35, 0.5, -0.15], fov: 40, ease: "linear" },
+          { t: 1.1, pos: [2.8, 3.8, 10.8], lookAt: [0.25, 0.55, -0.15], fov: 39, ease: "smooth" },
+          { t: 2.0, pos: [4.8, 5.0, 12.6], lookAt: [0.35, 0.6, -0.15], fov: 40, ease: "ease-out-quart" },
         ],
       },
       lt,
       2.0,
-      { dist: 9, centerY: 0.3, baseFov: 40 }
+      { dist: 11, centerY: 0.5, baseFov: 40 }
     );
     applyCam(camState);
     popCallout("X-RAY\nCUTAWAY!", lt);
-    renderBadgeElement(badgeEl, "alert", { xPercent: 72, yPercent: 34, ageSec: lt });
+    renderBadgeElement(badgeEl, "alert", { xPercent: 74, yPercent: 36, ageSec: lt });
     renderer.render(scene3, camera);
   }
 };

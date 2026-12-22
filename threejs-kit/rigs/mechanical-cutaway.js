@@ -12,7 +12,9 @@ export function createCutawayController(root, { xrayParts = [], explodedOffsets 
 
   root.traverse((obj) => {
     if (xrayParts.includes(obj.name) && obj.isMesh) {
-      xrayTargets.push({ mesh: obj, originalMat: obj.material });
+      const baseHex = obj.material?.color?.getHex?.() ?? 0x3b648f;
+      const xrayMat = createToonMaterial({ color: baseHex, xray: true, opacity: 0.28 });
+      xrayTargets.push({ mesh: obj, originalMat: obj.material, xrayMat });
     }
     if (explodedOffsets[obj.name]) {
       explodedTargets.push({
@@ -31,8 +33,8 @@ export function createCutawayController(root, { xrayParts = [], explodedOffsets 
         if (a <= 0.02) {
           item.mesh.material = item.originalMat;
         } else {
-          const baseHex = item.originalMat?.color?.getHex?.() ?? 0x246bce;
-          item.mesh.material = createToonMaterial({ color: baseHex, xray: true, opacity: 1 - a * 0.72 });
+          item.xrayMat.opacity = Math.max(0.18, 1 - a * 0.8);
+          item.mesh.material = item.xrayMat;
         }
       }
     },
