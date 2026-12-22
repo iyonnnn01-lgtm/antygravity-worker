@@ -150,8 +150,11 @@ export function buildStage(stageName = "backyard-day") {
       lawn.rotation.x = -Math.PI / 2;
       lawn.position.y = groundY;
       group.add(lawn);
-      // Warm stone patio tiles in foreground (matches codebruh backyard look)
-      const tileGeo = new THREE.BoxGeometry(1.88, 0.08, 1.38);
+      // Warm stone patio tiles with dark grout base (prevents bright green lawn leaking between seams)
+      const groutBase = new THREE.Mesh(new THREE.BoxGeometry(14.0, 0.04, 10.6), inkMat(0x7c6148));
+      groutBase.position.set(0, groundY + 0.02, 1.8);
+      group.add(groutBase);
+      const tileGeo = new THREE.BoxGeometry(1.9, 0.08, 1.4);
       for (let gx = -3; gx <= 3; gx++) {
         const stagger = (gx % 2 === 0 ? 0 : 0.45);
         for (let gz = -1; gz <= 4; gz++) {

@@ -419,8 +419,8 @@ window.__renderAt = function (timeSec) {
   arrowGroup.visible = Boolean(shot.showArrow);
   arrowGroup.rotation.y = timeSec * 1.25;
 
-  // Sealed shot-director camera moves framed cleanly for vertical 9:16 stages
-  const baseDist = isPlatypus ? (isPortrait ? 7.4 : 6.0) : (isPortrait ? 8.6 : 7.0);
+  // Sealed shot-director camera moves framed cleanly for vertical 9:16 stages (keeps tail + bill uncropped!)
+  const baseDist = isPlatypus ? (isPortrait ? 10.4 : 7.4) : (isPortrait ? 8.6 : 7.0);
   const centerY = isPlatypus ? floorTopY + 0.58 : groundY + 1.35;
   let radius = baseDist;
   let angle = -0.25 + eased * 0.5;
