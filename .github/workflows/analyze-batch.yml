@@ -1,0 +1,149 @@
+name: Batch Reference DNA Analyzer
+
+on:
+  workflow_dispatch:
+    inputs:
+      urls_file:
+        description: "Path daftar URL di repo (1 URL per baris)"
+        required: false
+        type: string
+        default: "references/shorts.txt"
+      run_rea_video:
+        description: "Jalankan rea-video per video (lebih dalam tapi lebih lama)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: analyze-batch-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix_json: ${{ steps.build_matrix.outputs.matrix_json }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build parallel matrix from URL list
+        id: build_matrix
+        env:
+          URLS_FILE: ${{ inputs.urls_file }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          path = os.environ.get("URLS_FILE", "references/shorts.txt")
+          if ".." in path or not os.path.isfile(path):
+              raise SystemExit(f"Invalid urls_file: {path}")
+          items = []
+          with open(path, encoding="utf-8") as fh:
+              for raw in fh:
+                  url = raw.strip()
+                  if not url or url.startswith("#"):
+                      continue
+                  if not (url.startswith("http://") or url.startswith("https://")):
+                      continue
+                  m = re.search(r"/shorts/([A-Za-z0-9_-]{6,})|[?&]v=([A-Za-z0-9_-]{6,})", url)
+                  vid = (m.group(1) or m.group(2)) if m else f"vid{len(items)+1:02d}"
+                  items.append({"index": len(items) + 1, "id": vid, "url": url})
+          if not items:
+              raise SystemExit("No valid URLs found.")
+          print(f"Prepared {len(items)} parallel video analysis jobs.")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"matrix_json={json.dumps(items[:20])}\n")
+          PY
+
+  analyze:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        video: ${{ fromJson(needs.prepare.outputs.matrix_json) }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ffmpeg, yt-dlp & Pillow
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+          pip install --no-cache-dir --upgrade yt-dlp Pillow
+
+      - name: Optional install rea-video
+        if: inputs.run_rea_video == true
+        run: pip install --no-cache-dir -e ./skills/rea-video
+
+      - name: Analyze reference video ${{ matrix.video.index }} (${{ matrix.video.id }})
+        env:
+          VID_URL: ${{ matrix.video.url }}
+          VID_INDEX: ${{ matrix.video.index }}
+          VID_ID: ${{ matrix.video.id }}
+          RUN_REA: ${{ inputs.run_rea_video }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          REA_FLAG=""
+          if [ "$RUN_REA" = "true" ]; then REA_FLAG="--run-rea-video"; fi
+          python scripts/analyze_reference.py \
+            --url "$VID_URL" \
+            --index "$VID_INDEX" \
+            --vid "$VID_ID" \
+            --out-dir "analysis/${VID_INDEX}_${VID_ID}" \
+            $REA_FLAG
+
+      - name: Upload single video analysis
+        uses: actions/upload-artifact@v4
+        with:
+          name: ref-analysis-${{ matrix.video.index }}-${{ matrix.video.id }}
+          path: analysis/
+          retention-days: 1
+
+  aggregate:
+    needs: analyze
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download all video analysis artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ref-analysis-*
+          merge-multiple: true
+          path: analysis/
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Aggregate Style DNA & Report
+        run: |
+          python scripts/aggregate_style_dna.py --input-dir analysis --out-dir output
+          ls -lh output/
+
+      - name: Upload Style DNA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: reference-style-dna
+          path: output/
+          retention-days: 7
