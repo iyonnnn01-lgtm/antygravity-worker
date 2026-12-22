@@ -34,6 +34,7 @@ Read the relevant `SKILL.md` before executing each phase:
 - `scripts/render_kit.py` — Serves `threejs-kit/`, injects `spec.json`, `shots.json`, captions (`.vtt` or `transcript.json`), and `audio_envelope.json`, launches Playwright Chromium (SwiftShader WebGL), and captures frames (`--shard-index` / `--shard-count` supported, `--format png|jpg`).
 - `scripts/finish_grade.py` — Encodes frame sequence + original MP3 (or mixed audio) with `ffmpeg` H.264 `yuv420p`, vignette, subtle grain, color eq, optional cut SFX, and `-14 LUFS` `loudnorm`.
 - `scripts/compare_sheet.py` — Builds side-by-side `REF | REMAKE` QA contact sheet PNG.
+- `threejs-kit/camera-rig.js` — Complete **22-move `shot-director` cinematic camera rig** (`static`, `pan-left/right`, `whip-pan-left/right`, `tilt-up/down`, `zoom-in/out/crash-zoom`, `rack-focus`, `push-in/dolly-in/push-low`, `pull-out/pull-back`, `truck-left/right`, `pedestal-up/down`, `track-follow/lead`, `orbit-left/right/half/full`, `handheld` modifier, `gimbal-follow`, `crane-up/down`, `drone-topdown/aerial`, `pov`, `fpv`, `barrel-roll`, `dolly-zoom`, `long-take`, `stages[]` combined moves, plus `easing`, `fovStart/fovEnd`, `dutchDeg`, `rollDeg`, `targetOffset`).
 - `scripts/analyze_reference.py` & `scripts/aggregate_style_dna.py` — Batch Style DNA extraction across multiple reference videos.
 - `scripts/fetch_assets.py` — Search/download `.glb` 3D assets from Hugging Face `allenai/objaverse`, Sketchfab API (`SKETCHFAB_TOKEN` optional), or direct URL into `threejs-kit/assets/` + license manifest.
 

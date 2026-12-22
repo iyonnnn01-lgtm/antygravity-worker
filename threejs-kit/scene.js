@@ -9,6 +9,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { applyReferenceStyle } from "./style-adapter.js";
 import { buildStage } from "./stages.js";
 import { buildProceduralPlatypus } from "./procedural-models.js";
+import { evaluateCameraRig } from "./camera-rig.js";
 
 const PALETTES = {
   "codebruh-warm": {
@@ -419,46 +420,17 @@ window.__renderAt = function (timeSec) {
   arrowGroup.visible = Boolean(shot.showArrow);
   arrowGroup.rotation.y = timeSec * 1.25;
 
-  // Sealed shot-director camera moves framed cleanly for vertical 9:16 stages (keeps tail + bill uncropped!)
+  // Full 22-move shot-director camera rig (pan/truck/tilt/pedestal/dolly/zoom/dolly-zoom/crane/drone/pov/fpv/roll/combined)
   const baseDist = isPlatypus ? (isPortrait ? 10.4 : 7.4) : (isPortrait ? 8.6 : 7.0);
   const centerY = isPlatypus ? floorTopY + 0.58 : groundY + 1.35;
-  let radius = baseDist;
-  let angle = -0.25 + eased * 0.5;
-  let camY = centerY + (isPortrait ? 0.9 : 0.7);
-  let fov = baseFov;
-
-  switch (shot.camera) {
-    case "dolly-in":
-      radius = baseDist * (1.12 - eased * 0.28);
-      angle = -0.22 + eased * 0.26;
-      break;
-    case "orbit-right":
-      radius = baseDist * 0.94;
-      angle = -0.75 + eased * 1.5;
-      camY = centerY + 0.8 + Math.sin(eased * Math.PI) * 0.45;
-      break;
-    case "orbit-left":
-      radius = baseDist * 0.92;
-      angle = 0.75 - eased * 1.5;
-      camY = centerY + 0.9;
-      break;
-    case "push-low":
-      radius = baseDist * (1.05 - eased * 0.25);
-      angle = eased * 0.35;
-      camY = centerY - 0.55 + eased * 0.35;
-      break;
-    case "crane-up":
-      radius = baseDist * 0.98;
-      angle = -0.25 + eased * 0.45;
-      camY = centerY - 0.1 + eased * 2.2;
-      break;
-    case "pull-back":
-      radius = baseDist * (0.76 + eased * 0.38);
-      angle = 0.25 - eased * 0.48;
-      break;
-  }
+  const camState = evaluateCameraRig(shot, localT, shotDur, {
+    dist: baseDist,
+    centerY,
+    baseFov,
+  });
 
   // Transitions
+  let fov = camState.fov;
   transitionEl.style.opacity = "0";
   if (shot.transition === "flash-soft" && localT < 0.18) {
     transitionEl.style.background = "#ffffff";
@@ -467,13 +439,17 @@ window.__renderAt = function (timeSec) {
     transitionEl.style.background = isToon ? "#7fc4f5" : "#050814";
     transitionEl.style.opacity = ((1 - localT / 0.24) * 0.65).toFixed(3);
   } else if (shot.transition === "zoom-punch" && localT < 0.22) {
-    fov = baseFov - (1 - localT / 0.22) * 7.0;
+    fov = camState.fov - (1 - localT / 0.22) * 7.0;
   }
 
-  camera.fov = fov;
+  camera.fov = Math.max(12, Math.min(100, fov));
   camera.updateProjectionMatrix();
-  camera.position.set(Math.sin(angle) * radius, camY, Math.cos(angle) * radius);
-  camera.lookAt(0, centerY - (isPortrait ? 0.25 : 0.05), 0);
+  camera.position.copy(camState.camPos);
+  camera.up.set(0, 1, 0);
+  camera.lookAt(camState.target.x, camState.target.y - (isPortrait ? 0.22 : 0.05), camState.target.z);
+  if (camState.rollRad !== 0) {
+    camera.rotateZ(camState.rollRad);
+  }
 
   // Yellow comic callout label per shot
   if (shot.callout) {

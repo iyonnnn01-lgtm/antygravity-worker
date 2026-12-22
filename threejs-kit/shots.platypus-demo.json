@@ -12,7 +12,13 @@
       "start": 0.0,
       "end": 2.0,
       "duration": 2.0,
-      "camera": "dolly-in",
+      "camera": "combined",
+      "easing": "smooth",
+      "handheld": "restrained",
+      "stages": [
+        { "at": 0.0, "move": "truck-left" },
+        { "at": 0.45, "move": "dolly-zoom" }
+      ],
       "subject": "platypus",
       "transition": "cut",
       "accentColor": "#f38112",
