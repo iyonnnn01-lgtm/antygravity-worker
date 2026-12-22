@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Antygravity Codebruh Scene Blueprint",
+  "type": "object",
+  "required": ["spec", "stage", "shots"],
+  "properties": {
+    "spec": {
+      "type": "object",
+      "properties": {
+        "width": { "type": "integer", "default": 1080 },
+        "height": { "type": "integer", "default": 1920 },
+        "fps": { "type": "number", "default": 60 },
+        "styleMode": { "type": "string", "default": "codebruh-toon" }
+      }
+    },
+    "stage": {
+      "type": "object",
+      "properties": {
+        "archetype": {
+          "type": "string",
+          "enum": [
+            "backyard",
+            "dollhouse",
+            "underground_cutaway",
+            "workbench_pegboard",
+            "interior_room",
+            "urban_street",
+            "rural_storm",
+            "park_yard"
+          ]
+        },
+        "timeOfDay": { "type": "string", "enum": ["day", "dusk", "night", "storm"], "default": "day" },
+        "weather": { "type": "string", "enum": ["clear", "rain", "snow"], "default": "clear" }
+      }
+    },
+    "actors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "kind": { "type": "string", "enum": ["human", "alien", "giant_hand", "animal", "glb", "mechanical"] },
+          "variant": { "type": "string" },
+          "pose": { "type": "string" },
+          "pos": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 }
+        }
+      }
+    },
+    "shots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "start": { "type": "number" },
+          "end": { "type": "number" },
+          "camera": { "type": "string" },
+          "keyframes": { "type": "array" },
+          "callouts": { "type": "array" },
+          "badges": { "type": "array" },
+          "vfx": { "type": "array" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "backyard": {
+    "grass": "#5E9E3C",
+    "grassDark": "#4E8A30",
+    "fence": "#B58454",
+    "skyDay": "#7EC4F2",
+    "skyDusk": "#E89D72",
+    "skyNight": "#1F2D4A",
+    "roof": "#9A5A46",
+    "house": "#DCB486",
+    "patio": "#C29E74",
+    "grout": "#8D6E4F"
+  },
+  "dollhouse": {
+    "backdrop": "#9C8CB9",
+    "baseTeal": "#267B7E",
+    "wallOrange": "#EB9C67",
+    "wallBlue": "#6AA8D8",
+    "woodFloor": "#B88652"
+  },
+  "underground_cutaway": {
+    "topsoil": "#7A5332",
+    "subsoil": "#593A21",
+    "water": "#4C8EB5",
+    "rock": "#8A8D8F",
+    "filterGreen": "#4F8A5B",
+    "grass": "#5E9E3C"
+  },
+  "workbench_pegboard": {
+    "pegboard": "#CBBBA0",
+    "wood": "#B68B60",
+    "pcb": "#2F7D4E",
+    "copper": "#E0A643",
+    "steel": "#95A5B8"
+  },
+  "interior_room": {
+    "wallBlue": "#5CA0D3",
+    "cabinetTeal": "#2E6A6E",
+    "sofaPink": "#D95F76",
+    "foam": "#DFC578",
+    "woodFloor": "#9B6B43"
+  },
+  "urban_street": {
+    "storeTeal": "#2D8582",
+    "brick": "#B96B4B",
+    "asphalt": "#5A6068",
+    "sidewalk": "#C2B9A8",
+    "roadLine": "#E8B828",
+    "atmBlue": "#246BCE",
+    "atmYellow": "#F2C94C"
+  },
+  "rural_storm": {
+    "skyStorm": "#8D9996",
+    "field": "#869E4E",
+    "asphalt": "#4E5258",
+    "barnRed": "#9E443B",
+    "steel": "#5B6268"
+  },
+  "park_yard": {
+    "bushGreen": "#5E9E3C",
+    "bushOrange": "#D97834",
+    "bushYellow": "#E2B33C",
+    "iron": "#52647A",
+    "brick": "#C46342",
+    "concrete": "#D6C9A8",
+    "sky": "#91C9ED"
+  }
+}
