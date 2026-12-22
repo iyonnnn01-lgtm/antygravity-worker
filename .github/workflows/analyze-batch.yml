@@ -3,8 +3,27 @@ name: Batch Reference DNA Analyzer
 on:
   workflow_dispatch:
     inputs:
+      source:
+        description: "Sumber video referensi (release-tag = upload besar hingga 2GB/file di GitHub Releases)"
+        required: true
+        type: choice
+        default: "release-tag"
+        options:
+          - release-tag
+          - local-folder
+          - urls-file
+      release_tag:
+        description: "Tag GitHub Release berisi video referensi (untuk source=release-tag)"
+        required: false
+        type: string
+        default: "refs-v1"
+      videos_dir:
+        description: "Folder video lokal di repo (untuk source=local-folder)"
+        required: false
+        type: string
+        default: "references/videos"
       urls_file:
-        description: "Path daftar URL di repo (1 URL per baris)"
+        description: "Path daftar URL di repo (untuk source=urls-file)"
         required: false
         type: string
         default: "references/shorts.txt"
@@ -32,30 +51,68 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build parallel matrix from URL list
+      - name: Build parallel matrix from Release, local folder, or URL list
         id: build_matrix
         env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ inputs.source }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          VIDEOS_DIR: ${{ inputs.videos_dir }}
           URLS_FILE: ${{ inputs.urls_file }}
         run: |
           python3 - <<'PY'
-          import json, os, re
-          path = os.environ.get("URLS_FILE", "references/shorts.txt")
-          if ".." in path or not os.path.isfile(path):
-              raise SystemExit(f"Invalid urls_file: {path}")
+          import json, os, re, subprocess
+          from pathlib import Path
+
+          source = os.environ.get("SOURCE", "release-tag")
+          exts = {".mp4", ".mov", ".mkv", ".webm", ".m4v"}
           items = []
-          with open(path, encoding="utf-8") as fh:
-              for raw in fh:
-                  url = raw.strip()
-                  if not url or url.startswith("#"):
-                      continue
-                  if not (url.startswith("http://") or url.startswith("https://")):
-                      continue
-                  m = re.search(r"/shorts/([A-Za-z0-9_-]{6,})|[?&]v=([A-Za-z0-9_-]{6,})", url)
-                  vid = (m.group(1) or m.group(2)) if m else f"vid{len(items)+1:02d}"
-                  items.append({"index": len(items) + 1, "id": vid, "url": url})
-          if not items:
-              raise SystemExit("No valid URLs found.")
-          print(f"Prepared {len(items)} parallel video analysis jobs.")
+
+          if source == "release-tag":
+              tag = os.environ.get("RELEASE_TAG", "refs-v1").strip()
+              res = subprocess.run(
+                  ["gh", "release", "view", tag, "--json", "assets"],
+                  capture_output=True,
+                  text=True,
+              )
+              if res.returncode != 0:
+                  raise SystemExit(f"Could not read release '{tag}': {res.stderr}")
+              assets = json.loads(res.stdout).get("assets", [])
+              video_assets = [a for a in assets if Path(a["name"]).suffix.lower() in exts]
+              for idx, a in enumerate(sorted(video_assets, key=lambda x: x["name"]), start=1):
+                  name = a["name"]
+                  safe_id = re.sub(r"[^A-Za-z0-9_-]+", "_", Path(name).stem).strip("_") or f"vid{idx:02d}"
+                  items.append({"index": idx, "id": safe_id[:32], "release_asset": name, "local_file": "", "url": ""})
+              if not items:
+                  raise SystemExit(f"No video assets found in release '{tag}'. Upload .mp4/.mov/.mkv/.webm files to the release first.")
+          elif source == "local-folder":
+              vdir = Path(os.environ.get("VIDEOS_DIR", "references/videos"))
+              if ".." in str(vdir) or not vdir.is_dir():
+                  raise SystemExit(f"Invalid videos_dir: {vdir}")
+              files = sorted(p for p in vdir.iterdir() if p.is_file() and p.suffix.lower() in exts)
+              for idx, p in enumerate(files, start=1):
+                  safe_id = re.sub(r"[^A-Za-z0-9_-]+", "_", p.stem).strip("_") or f"vid{idx:02d}"
+                  items.append({"index": idx, "id": safe_id[:32], "release_asset": "", "local_file": str(p), "url": ""})
+              if not items:
+                  raise SystemExit(f"No video files found in {vdir}.")
+          else:
+              path = os.environ.get("URLS_FILE", "references/shorts.txt")
+              if ".." in path or not os.path.isfile(path):
+                  raise SystemExit(f"Invalid urls_file: {path}")
+              with open(path, encoding="utf-8") as fh:
+                  for raw in fh:
+                      url = raw.strip()
+                      if not url or url.startswith("#"):
+                          continue
+                      if not (url.startswith("http://") or url.startswith("https://")):
+                          continue
+                      m = re.search(r"/shorts/([A-Za-z0-9_-]{6,})|[?&]v=([A-Za-z0-9_-]{6,})", url)
+                      vid = (m.group(1) or m.group(2)) if m else f"vid{len(items)+1:02d}"
+                      items.append({"index": len(items) + 1, "id": vid, "release_asset": "", "local_file": "", "url": url})
+              if not items:
+                  raise SystemExit("No valid URLs found.")
+
+          print(f"Prepared {len(items)} parallel video analysis jobs (source={source}).")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
               out.write(f"matrix_json={json.dumps(items[:20])}\n")
           PY
@@ -63,7 +120,7 @@ jobs:
   analyze:
     needs: prepare
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -90,9 +147,22 @@ jobs:
         if: inputs.run_rea_video == true
         run: pip install --no-cache-dir -e ./skills/rea-video
 
+      - name: Download release asset (if source=release-tag)
+        if: matrix.video.release_asset != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          ASSET_NAME: ${{ matrix.video.release_asset }}
+        run: |
+          mkdir -p _tmp_asset
+          gh release download "$RELEASE_TAG" --pattern "$ASSET_NAME" --dir _tmp_asset
+          ls -lh _tmp_asset/
+
       - name: Analyze reference video ${{ matrix.video.index }} (${{ matrix.video.id }})
         env:
           VID_URL: ${{ matrix.video.url }}
+          VID_LOCAL: ${{ matrix.video.local_file }}
+          ASSET_NAME: ${{ matrix.video.release_asset }}
           VID_INDEX: ${{ matrix.video.index }}
           VID_ID: ${{ matrix.video.id }}
           RUN_REA: ${{ inputs.run_rea_video }}
@@ -100,12 +170,29 @@ jobs:
         run: |
           REA_FLAG=""
           if [ "$RUN_REA" = "true" ]; then REA_FLAG="--run-rea-video"; fi
-          python scripts/analyze_reference.py \
-            --url "$VID_URL" \
-            --index "$VID_INDEX" \
-            --vid "$VID_ID" \
-            --out-dir "analysis/${VID_INDEX}_${VID_ID}" \
-            $REA_FLAG
+          if [ -n "$ASSET_NAME" ]; then
+            python scripts/analyze_reference.py \
+              --local-file "_tmp_asset/${ASSET_NAME}" \
+              --index "$VID_INDEX" \
+              --vid "$VID_ID" \
+              --out-dir "analysis/${VID_INDEX}_${VID_ID}" \
+              $REA_FLAG
+            rm -rf _tmp_asset
+          elif [ -n "$VID_LOCAL" ]; then
+            python scripts/analyze_reference.py \
+              --local-file "$VID_LOCAL" \
+              --index "$VID_INDEX" \
+              --vid "$VID_ID" \
+              --out-dir "analysis/${VID_INDEX}_${VID_ID}" \
+              $REA_FLAG
+          else
+            python scripts/analyze_reference.py \
+              --url "$VID_URL" \
+              --index "$VID_INDEX" \
+              --vid "$VID_ID" \
+              --out-dir "analysis/${VID_INDEX}_${VID_ID}" \
+              $REA_FLAG
+          fi
 
       - name: Upload single video analysis
         uses: actions/upload-artifact@v4

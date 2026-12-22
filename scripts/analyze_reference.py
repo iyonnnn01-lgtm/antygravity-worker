@@ -143,8 +143,9 @@ def make_contact_sheet_and_stats(video_path: Path, duration: float, is_portrait:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Analyze a single reference video URL.")
-    parser.add_argument("--url", required=True)
+    parser = argparse.ArgumentParser(description="Analyze a single reference video URL or local video file.")
+    parser.add_argument("--url", default="")
+    parser.add_argument("--local-file", default="")
     parser.add_argument("--index", type=int, required=True)
     parser.add_argument("--vid", default="vid")
     parser.add_argument("--out-dir", required=True)
@@ -154,20 +155,32 @@ def main() -> None:
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    meta = extract_metadata(args.url)
-    result: dict = {
-        "index": args.index,
-        "id": args.vid,
-        "url": args.url,
-        "status": "ok",
-        "meta": meta,
-    }
+    is_local = bool(args.local_file)
+    if is_local:
+        local_path = Path(args.local_file)
+        result: dict = {
+            "index": args.index,
+            "id": args.vid,
+            "url": str(local_path),
+            "status": "ok",
+            "meta": {"id": args.vid, "title": local_path.name, "uploader": "local-upload"},
+        }
+        video_path = local_path if local_path.exists() else None
+    else:
+        meta = extract_metadata(args.url)
+        result = {
+            "index": args.index,
+            "id": args.vid,
+            "url": args.url,
+            "status": "ok",
+            "meta": meta,
+        }
+        video_path = download_video(args.url, out_dir)
 
-    video_path = download_video(args.url, out_dir)
     if video_path is None:
-        result["status"] = "download_failed"
+        result["status"] = "missing_local_file" if is_local else "download_failed"
         (out_dir / "result.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
-        print(f"[{args.vid}] download failed (metadata captured={bool(meta.get('title'))})")
+        print(f"[{args.vid}] video unavailable ({result['status']})")
         return
 
     # 1. Exact resolution & FPS via probe_spec.py
@@ -220,11 +233,12 @@ def main() -> None:
             except Exception:
                 pass
 
-    # Clean large raw video file after extracting all metrics & contact sheet
-    try:
-        video_path.unlink()
-    except OSError:
-        pass
+    # Clean temporary downloaded video file (never delete committed local files)
+    if not is_local:
+        try:
+            video_path.unlink()
+        except OSError:
+            pass
 
     (out_dir / "result.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(f"[{args.vid}] OK: {spec['width']}x{spec['height']} @ {spec['fps_str']} fps, {spec['duration']}s")

@@ -3,8 +3,23 @@ name: Remake Video Pipeline
 on:
   workflow_dispatch:
     inputs:
+      release_asset:
+        description: "Nama file video di GitHub Release (contoh: video1.mp4)"
+        required: false
+        type: string
+        default: ""
+      release_tag:
+        description: "Tag GitHub Release (default: refs-v1)"
+        required: false
+        type: string
+        default: "refs-v1"
+      reference_file:
+        description: "Atau path file video di repo (contoh: references/videos/contoh.mp4)"
+        required: false
+        type: string
+        default: ""
       reference_url:
-        description: "URL video referensi (kosongkan untuk demo 1280x720 @ 30fps, 3.6 detik)"
+        description: "Atau URL video referensi (kosongkan untuk demo)"
         required: false
         type: string
         default: ""
@@ -148,11 +163,26 @@ jobs:
           fi
           pip install --no-cache-dir --upgrade yt-dlp Pillow
 
-      - name: Fetch reference video (or generate sample multi-shot reference)
+      - name: Fetch reference video (Release asset, local file, URL, or sample)
         env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ASSET: ${{ inputs.release_asset }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          REF_FILE_IN: ${{ inputs.reference_file }}
           REF_URL: ${{ inputs.reference_url }}
         run: |
-          if [ -n "$REF_URL" ]; then
+          if [ -n "$RELEASE_ASSET" ]; then
+            mkdir -p _tmp_ref
+            gh release download "${RELEASE_TAG:-refs-v1}" --pattern "$RELEASE_ASSET" --dir _tmp_ref
+            cp "_tmp_ref/${RELEASE_ASSET}" output/ref_input.mp4
+            rm -rf _tmp_ref
+          elif [ -n "$REF_FILE_IN" ]; then
+            if [[ "$REF_FILE_IN" == *".."* ]] || [ ! -f "$REF_FILE_IN" ]; then
+              echo "Error: reference_file not found or invalid: $REF_FILE_IN"
+              exit 1
+            fi
+            cp "$REF_FILE_IN" output/ref_input.mp4
+          elif [ -n "$REF_URL" ]; then
             if [[ "$REF_URL" != http://* && "$REF_URL" != https://* ]]; then
               echo "Error: reference_url must start with http:// or https://"
               exit 1
