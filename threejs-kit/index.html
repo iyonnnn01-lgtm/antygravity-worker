@@ -18,7 +18,7 @@
         width: 100%;
         height: 100%;
         overflow: hidden;
-        background: #050814;
+        background: #7fc4f5;
         font-family: "Inter", system-ui, sans-serif;
       }
       canvas {
@@ -36,9 +36,9 @@
         pointer-events: none;
         background: linear-gradient(
           to top,
-          rgba(4, 6, 14, 0.78) 0%,
-          rgba(4, 6, 14, 0.18) 28%,
-          rgba(4, 6, 14, 0) 55%
+          rgba(4, 6, 14, 0.72) 0%,
+          rgba(4, 6, 14, 0.14) 26%,
+          rgba(4, 6, 14, 0) 52%
         );
       }
       .overlay.portrait {
@@ -48,7 +48,7 @@
         display: inline-block;
         width: fit-content;
         font-size: clamp(10px, 1.5vmin, 15px);
-        letter-spacing: 0.18em;
+        letter-spacing: 0.16em;
         text-transform: uppercase;
         font-weight: 700;
         padding: 6px 12px;
@@ -78,6 +78,28 @@
         color: rgba(210, 230, 255, 0.72);
         font-variant-numeric: tabular-nums;
       }
+
+      /* Yellow comic callout label ("Burrow", "Next day", "Blind?") */
+      .callout {
+        position: fixed;
+        top: 22%;
+        left: 50%;
+        transform: translateX(-50%) rotate(-4deg);
+        font-size: clamp(28px, 6.2vmin, 76px);
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        color: #facc15;
+        -webkit-text-stroke: 4px #111827;
+        paint-order: stroke fill;
+        text-shadow:
+          0 5px 0 #111827,
+          0 8px 18px rgba(0, 0, 0, 0.28);
+        pointer-events: none;
+        display: none;
+        white-space: nowrap;
+      }
+
+      /* Default dark-pill captions */
       .captions {
         position: fixed;
         left: 50%;
@@ -100,14 +122,38 @@
       .captions.portrait {
         bottom: clamp(96px, 22vh, 260px);
       }
+
+      /* Signature codebruh caption style: 1-2 bold white words, thick black ink outline, NO pill box, ~69% height */
+      .captions.codebruh {
+        bottom: auto;
+        top: 69%;
+        transform: translate(-50%, -50%);
+        background: none;
+        border: none;
+        padding: 0;
+        max-width: 86%;
+        font-size: clamp(32px, 6.4vmin, 82px);
+        font-weight: 800;
+        line-height: 1.05;
+        letter-spacing: -0.02em;
+        color: #ffffff;
+        -webkit-text-stroke: 5px #111827;
+        paint-order: stroke fill;
+        text-shadow:
+          0 4px 0 #111827,
+          0 6px 14px rgba(0, 0, 0, 0.25);
+      }
       .captions .word {
         display: inline-block;
-        margin: 0 0.14em;
-        opacity: 0.72;
+        margin: 0 0.12em;
+        opacity: 0.78;
+      }
+      .captions.codebruh .word {
+        opacity: 1;
+        margin: 0 0.08em;
       }
       .captions .word.active {
         opacity: 1;
-        transform: scale(1.08);
       }
       .transition-fx {
         position: fixed;
@@ -134,6 +180,7 @@
       <p class="subtitle" id="subtitle">Three.js r188 Multi-Shot Kit</p>
       <p class="meta" id="meta"></p>
     </div>
+    <div id="callout" class="callout"></div>
     <div id="captions" class="captions"></div>
     <div id="transition-fx" class="transition-fx"></div>
     <script type="module" src="./scene.js"></script>

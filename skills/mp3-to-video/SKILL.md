@@ -19,11 +19,12 @@ Use this skill whenever the user supplies an **`.mp3` (or `.wav`/`.m4a`) narrati
      - `output/audio_envelope.json` (normalized 0.0–1.0 RMS energy per video frame for audio-reactive glow, scale, and camera breathing)
 
 2. **Scaffold `spec.json` & `shots.json` (`scripts/mp3_to_shots.py`)**
-   - Reads `output/transcript.json` and target dimensions/FPS (default `1080×1920 @ 30fps`, or match a reference video's `spec.json`, e.g., `1440×2560 @ 60fps`).
+   - Reads `output/transcript.json` and target dimensions/FPS (default **`1080×1920 @ 60fps`** matching `references/CODEBRUH_STYLE_GUIDE.md`, or copy a reference video's `spec.json`).
    - Splits the narration cleanly at sentence ends and breathing pauses into timed shots.
    - Writes `output/spec.json` and `output/shots.json`.
 
 3. **Direct & Design (Claude's Creative Step)**
+   - Read `references/CODEBRUH_STYLE_GUIDE.md` for the signature look (`styleMode: "codebruh-toon"`, grounded stages in `threejs-kit/stages.js`: `backyard-day` / `workshop-desk` / `cutaway-pool` / `street-evening`, 1–2 word outlined captions at ~69% height, no bloom/dark fog, yellow `shot.callout` labels, and `shot.showArrow: true` 3D curved arrows).
    - Read `skills/cinematic-skills/skills/shot-director/SKILL.md` for camera choreography rules:
      - One main sealed move per shot (`dolly-in`, `orbit-right`, `orbit-left`, `push-low`, `crane-up`, `pull-back`), with clear start → end and holds.
      - Frame for the delivery aspect ratio (vertical `9:16` favors depth, tilt, pedestal, and clear caption safe zones).

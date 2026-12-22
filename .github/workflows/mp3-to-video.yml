@@ -29,10 +29,32 @@ on:
         type: string
         default: "1920"
       fps:
-        description: "FPS output (mis. 30, 60, atau 30000/1001)"
+        description: "FPS output (default 60 sesuai konsensus 15/15 video referensi)"
         required: false
         type: string
-        default: "30"
+        default: "60"
+      style_mode:
+        description: "Tema visual Three.js (codebruh-toon = cel-shaded ink outline terang)"
+        required: true
+        type: choice
+        default: "codebruh-toon"
+        options:
+          - codebruh-toon
+          - toon-outline
+          - clay-matte
+          - pbr-studio
+          - neon-cyber
+          - silhouette-glow
+      stage:
+        description: "Lingkungan panggung bawaan untuk hero/GLB"
+        required: true
+        type: choice
+        default: "backyard-day"
+        options:
+          - backyard-day
+          - workshop-desk
+          - cutaway-pool
+          - street-evening
       whisper_model:
         description: "Model faster-whisper (small = cepat & akurat di CPU)"
         required: true
@@ -80,15 +102,15 @@ on:
         type: string
         default: ""
       enable_postprocessing:
-        description: "Aktifkan UnrealBloomPass"
+        description: "Aktifkan UnrealBloomPass (default false untuk codebruh-toon bersih)"
         required: false
         type: boolean
-        default: true
+        default: false
       enable_grade:
-        description: "Aktifkan color grade, vignette & grain"
+        description: "Aktifkan color grade/vignette/grain (default false untuk toon cerah)"
         required: false
         type: boolean
-        default: true
+        default: false
       enable_sfx:
         description: "Tambahkan SFX transisi halus di tiap cut"
         required: false
@@ -189,22 +211,31 @@ jobs:
 
       - name: Write kit.config.json
         env:
+          STYLE_MODE: ${{ inputs.style_mode }}
+          STAGE_NAME: ${{ inputs.stage }}
           ENABLE_POST: ${{ inputs.enable_postprocessing }}
         run: |
           python - <<'PY'
           import json, os
+          style = os.environ.get("STYLE_MODE", "codebruh-toon")
+          is_toon = style in {"codebruh-toon", "toon-outline"}
           cfg = {
               "title": "",
               "subtitle": "",
-              "palette": "cyan-dark",
-              "showSafeOverlay": True,
-              "postprocessing": os.environ.get("ENABLE_POST", "true").lower() == "true",
-              "bloomStrength": 0.42,
+              "palette": "codebruh-warm" if is_toon else "cyan-dark",
+              "styleMode": style,
+              "stage": os.environ.get("STAGE_NAME", "backyard-day"),
+              "captionStyle": "codebruh" if is_toon else "pill",
+              "preserveColorWeight": 0.55 if is_toon else 0.35,
+              "showSafeOverlay": False,
+              "postprocessing": os.environ.get("ENABLE_POST", "false").lower() == "true",
+              "bloomStrength": 0.25,
               "modelPath": "",
               "hdrPath": "",
           }
           with open("output/kit.config.json", "w", encoding="utf-8") as f:
               json.dump(cfg, f, indent=2)
+          print(json.dumps(cfg, indent=2))
           PY
 
       - name: Compute parallel shard matrix

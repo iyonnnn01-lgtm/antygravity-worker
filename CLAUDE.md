@@ -4,7 +4,8 @@ This repository is a **complete video-production kit and Agent Skills pack** bui
 
 ## Core Principles
 1. **No built-in TTS needed by default**: Users typically provide pre-generated audio (e.g., **ElevenLabs `.mp3`**). Always preserve the original audio track when assembling the final video.
-2. **Match target resolution & FPS exactly**: When a reference video is given, run `scripts/probe_spec.py` and keep the final render 100% locked to its resolution (rounded to even integers for H.264 `yuv420p`) and rational FPS (`r_frame_rate` / `avg_frame_rate`).
+2. **Default reference style (`codebruh-toon`)**: Read `references/CODEBRUH_STYLE_GUIDE.md` & `references/codebruh_style_dna.json` (consensus of 15 analyzed Shorts: **`1080×1920 @ 60fps`**, bright daylight 3-band cel-shading + dual black ink outlines, **NO bloom / NO dark fog**, 1–2 word white captions with thick black stroke at ~69% height, yellow comic callouts, grounded stages via `threejs-kit/stages.js`).
+3. **Match target resolution & FPS exactly**: When a reference video is given, run `scripts/probe_spec.py` and keep the final render 100% locked to its resolution (rounded to even integers for H.264 `yuv420p`) and rational FPS (`r_frame_rate` / `avg_frame_rate`).
 3. **Deterministic frame rendering only**: Every Three.js animation must be driven purely by `window.__renderAt(timeSec)` — never `requestAnimationFrame`, `Date.now()`, `THREE.Clock`, or unseeded `Math.random()`.
 4. **Use modern Three.js r188 APIs**: Always check `skills/threejs-skills/skills/` before writing Three.js code. Use `HDRLoader` (not `RGBELoader`), `RoomEnvironment`, `GLTFLoader`, `EffectComposer` + `OutputPass`, and `preserveDrawingBuffer: true`.
 5. **Security**: Never commit API keys, cookies, or GitHub tokens. Optional keys (`GEMINI_API_KEY`, `GROQ_API_KEY`) must come from environment variables / GitHub Secrets.

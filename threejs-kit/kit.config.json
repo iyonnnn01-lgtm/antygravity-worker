@@ -1,11 +1,13 @@
 {
-  "title": "Antygravity Worker",
-  "subtitle": "Three.js r188 Multi-Shot Kit",
-  "palette": "cyan-dark",
-  "cameraPreset": "dolly-orbit",
-  "styleMode": "pbr-studio",
-  "preserveColorWeight": 0.35,
+  "title": "",
+  "subtitle": "",
+  "palette": "codebruh-warm",
+  "styleMode": "codebruh-toon",
+  "stage": "backyard-day",
+  "captionStyle": "codebruh",
+  "preserveColorWeight": 0.55,
+  "postprocessing": false,
   "modelPath": "",
   "hdrPath": "",
-  "showSafeOverlay": true
+  "showSafeOverlay": false
 }

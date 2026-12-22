@@ -260,10 +260,14 @@ jobs:
           cfg = {
               "title": os.environ.get("KIT_TITLE", "Antygravity Worker"),
               "subtitle": os.environ.get("KIT_SUBTITLE", ""),
-              "palette": os.environ.get("KIT_PALETTE", "cyan-dark"),
-              "showSafeOverlay": True,
-              "postprocessing": os.environ.get("ENABLE_POST", "true").lower() == "true",
-              "bloomStrength": 0.42,
+              "palette": os.environ.get("KIT_PALETTE", "codebruh-warm"),
+              "styleMode": "codebruh-toon",
+              "stage": "backyard-day",
+              "captionStyle": "codebruh",
+              "preserveColorWeight": 0.55,
+              "showSafeOverlay": False,
+              "postprocessing": False,
+              "bloomStrength": 0.25,
               "modelPath": "",
               "hdrPath": "",
           }

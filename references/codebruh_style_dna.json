@@ -1,0 +1,404 @@
+{
+  "total_videos": 15,
+  "analyzed_ok": 15,
+  "failed_count": 0,
+  "consensus": {
+    "top_resolutions": [
+      [
+        "1080x1920",
+        15
+      ]
+    ],
+    "top_fps": [
+      [
+        "60",
+        15
+      ]
+    ],
+    "orientation": [
+      [
+        "portrait",
+        15
+      ]
+    ],
+    "duration_median_s": 96.43,
+    "duration_min_s": 66.11,
+    "duration_max_s": 118.91,
+    "avg_shot_duration_median_s": 6.64,
+    "cuts_per_min_median": 8.43,
+    "avg_brightness": 0.598,
+    "avg_saturation": 0.389,
+    "top_accent_colors": [
+      "#bd3b22",
+      "#f38112",
+      "#f27112",
+      "#0f569a",
+      "#f47412",
+      "#ec781b",
+      "#f3af48",
+      "#d19349",
+      "#d29234",
+      "#c98b35",
+      "#e63b20",
+      "#f0b048"
+    ]
+  },
+  "videos": [
+    {
+      "index": 1,
+      "id": "codebruh_-_Don_t_give_your_Alien",
+      "url": "_tmp_asset/codebruh.-.Don.t.give.your.Alien.Cat.food.webm",
+      "status": "ok",
+      "title": "codebruh.-.Don.t.give.your.Alien.Cat.food.webm",
+      "uploader": "local-upload",
+      "width": 1080,
+      "height": 1920,
+      "fps_str": "60",
+      "duration": 101.448,
+      "shot_count": 46,
+      "avg_shot_duration": 2.205,
+      "cuts_per_min": 26.61,
+      "avg_brightness": 0.536,
+      "avg_saturation": 0.405,
+      "accents": [
+        "#f38112",
+        "#f27112",
+        "#0f569a",
+        "#f47412"
+      ],
+      "error": null
+    },
+    {
+      "index": 2,
+      "id": "codebruh_-_Drone_propellers_do_N",
+      "url": "_tmp_asset/codebruh.-.Drone.propellers.do.NOT.all.spin.the.same.way.webm",
+      "status": "ok",
+      "title": "codebruh.-.Drone.propellers.do.NOT.all.spin.the.same.way.webm",
+      "uploader": "local-upload",
+      "width": 1080,
+      "height": 1920,
+      "fps_str": "60",
+      "duration": 96.128,
+      "shot_count": 44,
+      "avg_shot_duration": 2.185,
+      "cuts_per_min": 26.84,
+      "avg_brightness": 0.606,
+      "avg_saturation": 0.36,
+      "accents": [
+        "#be884c",
+        "#a97400",
+        "#a06035",
+        "#ab7038"
+      ],
+      "error": null
+    },
+    {
+      "index": 3,
+      "id": "codebruh_-_How_to_Escape_from_th",
+      "url": "_tmp_asset/codebruh.-.How.to.Escape.from.the.Aliens.webm",
+      "status": "ok",
+      "title": "codebruh.-.How.to.Escape.from.the.Aliens.webm",
+      "uploader": "local-upload",
+      "width": 1080,
+      "height": 1920,
+      "fps_str": "60",
+      "duration": 70.428,
+      "shot_count": 2,
+      "avg_shot_duration": 35.214,
+      "cuts_per_min": 0.85,
+      "avg_brightness": 0.503,
+      "avg_saturation": 0.355,
+      "accents": [
+        "#3e3f05",
+        "#1a3c0d"
+      ],
+      "error": null
+    },
+    {
+      "index": 4,
+      "id": "codebruh_-_How_to_live_in_a_Ship",
+      "url": "_tmp_asset/codebruh.-.How.to.live.in.a.Shipping.Container.webm",
+      "status": "ok",
+      "title": "codebruh.-.How.to.live.in.a.Shipping.Container.webm",
+      "uploader": "local-upload",
+      "width": 1080,
+      "height": 1920,
+      "fps_str": "60",
+      "duration": 66.108,
+      "shot_count": 16,
+      "avg_shot_duration": 4.132,
+      "cuts_per_min": 13.61,
+      "avg_brightness": 0.689,
+      "avg_saturation": 0.468,
+      "accents": [
+        "#b94d08",
+        "#f4711e",
+        "#318dda",
+        "#1059d7"
+      ],
+      "error": null
+    },
+    {
+      "index": 5,
+      "id": "codebruh_-_How_to_walk_your_huma",
+      "url": "_tmp_asset/codebruh.-.How.to.walk.your.human.pet.webm",
+      "status": "ok",
+      "title": "codebruh.-.How.to.walk.your.human.pet.webm",
+      "uploader": "local-upload",
+      "width": 1080,
+      "height": 1920,
+      "fps_str": "60",
+      "duration": 84.488,
+      "shot_count": 5,
+      "avg_shot_duration": 16.898,
+      "cuts_per_min": 2.84,
+      "avg_brightness": 0.659,
+      "avg_saturation": 0.453,
+      "accents": [
+        "#e59e21",
+        "#ee6800",
+        "#b9640b",
+        "#cc8910"
+      ],
+      "error": null
+    },
+    {
+      "index": 6,
+      "id": "codebruh_-_If_you_build_a_Storm_",
+      "url": "_tmp_asset/codebruh.-.If.you.build.a.Storm.Chaser.don.t.forget.Spikes.mkv",
+      "status": "ok",
+      "title": "codebruh.-.If.you.build.a.Storm.Chaser.don.t.forget.Spikes.mkv",
+      "uploader": "local-upload",
+      "width": 1080,
+      "height": 1920,
+      "fps_str": "60",
+      "duration": 87.841,
+      "shot_count": 4,
+      "avg_shot_duration": 21.96,
+      "cuts_per_min": 2.05,
+      "avg_brightness": 0.518,
+      "avg_saturation": 0.266,
+      "accents": [
+        "#a53017",
+        "#973b23",
+        "#da922c",
+        "#cda14c"
+      ],
+      "error": null
+    },
+    {
+      "index": 7,
+      "id": "codebruh_-_If_you_put_a_thief_in",
+      "url": "_tmp_asset/codebruh.-.If.you.put.a.thief.inside.a.box.webm",
+      "status": "ok",
+      "title": "codebruh.-.If.you.put.a.thief.inside.a.box.webm",
+      "uploader": "local-upload",
+      "width": 1080,
+      "height": 1920,
+      "fps_str": "60",
+      "duration": 99.628,
+      "shot_count": 15,
+      "avg_shot_duration": 6.642,
+      "cuts_per_min": 8.43,
+      "avg_brightness": 0.552,
+      "avg_saturation": 0.398,
+      "accents": [
+        "#c5512c",
+        "#d24d25",
+        "#1f4684",
+        "#9e7a23"
+      ],
+      "error": null
+    },
+    {
+      "index": 8,
+      "id": "codebruh_-_If_your_Platypus_clos",
+      "url": "_tmp_asset/codebruh.-.If.your.Platypus.close.her.eyes.don.t.interrupt.webm",
+      "status": "ok",
+      "title": "codebruh.-.If.your.Platypus.close.her.eyes.don.t.interrupt.webm",
+      "uploader": "local-upload",
+      "width": 1080,
+      "height": 1920,
+      "fps_str": "60",
+      "duration": 118.908,
+      "shot_count": 54,
+      "avg_shot_duration": 2.202,
+      "cuts_per_min": 26.74,
+      "avg_brightness": 0.557,
+      "avg_saturation": 0.412,
+      "accents": [
+        "#74ad50",
+        "#c8891f",
+        "#3b2313",
+        "#eb482a"
+      ],
+      "error": null
+    },
+    {
+      "index": 9,
+      "id": "codebruh_-_If_your_human_pet_has",
+      "url": "_tmp_asset/codebruh.-.If.your.human.pet.has.a.baby.NEVER.do.this.webm",
+      "status": "ok",
+      "title": "codebruh.-.If.your.human.pet.has.a.baby.NEVER.do.this.webm",
+      "uploader": "local-upload",
+      "width": 1080,
+      "height": 1920,
+      "fps_str": "60",
+      "duration": 97.948,
+      "shot_count": 7,
+      "avg_shot_duration": 13.993,
+      "cuts_per_min": 3.68,
+      "avg_brightness": 0.635,
+      "avg_saturation": 0.46,
+      "accents": [
+        "#9e520d",
+        "#6c9125",
+        "#eba827",
+        "#d84f30"
+      ],
+      "error": null
+    },
+    {
+      "index": 10,
+      "id": "codebruh_-_Never_give_pizza_to_y",
+      "url": "_tmp_asset/codebruh.-.Never.give.pizza.to.your.Human.webm",
+      "status": "ok",
+      "title": "codebruh.-.Never.give.pizza.to.your.Human.webm",
+      "uploader": "local-upload",
+      "width": 1080,
+      "height": 1920,
+      "fps_str": "60",
+      "duration": 108.288,
+      "shot_count": 2,
+      "avg_shot_duration": 54.144,
+      "cuts_per_min": 0.55,
+      "avg_brightness": 0.656,
+      "avg_saturation": 0.443,
+      "accents": [
+        "#864b09",
+        "#2e777d"
+      ],
+      "error": null
+    },
+    {
+      "index": 11,
+      "id": "codebruh_-_This_Is_NOT_Called_a_",
+      "url": "_tmp_asset/codebruh.-.This.Is.NOT.Called.a.Bullet.webm",
+      "status": "ok",
+      "title": "codebruh.-.This.Is.NOT.Called.a.Bullet.webm",
+      "uploader": "local-upload",
+      "width": 1080,
+      "height": 1920,
+      "fps_str": "60",
+      "duration": 85.748,
+      "shot_count": 39,
+      "avg_shot_duration": 2.199,
+      "cuts_per_min": 26.59,
+      "avg_brightness": 0.722,
+      "avg_saturation": 0.258,
+      "accents": [
+        "#ee4321",
+        "#e7a428",
+        "#e9ae43",
+        "#a96d12"
+      ],
+      "error": null
+    },
+    {
+      "index": 12,
+      "id": "codebruh_-_What_if_you_find_lone",
+      "url": "_tmp_asset/codebruh.-.What.if.you.find.lonely.kittens.webm",
+      "status": "ok",
+      "title": "codebruh.-.What.if.you.find.lonely.kittens.webm",
+      "uploader": "local-upload",
+      "width": 1080,
+      "height": 1920,
+      "fps_str": "60",
+      "duration": 96.428,
+      "shot_count": 4,
+      "avg_shot_duration": 24.107,
+      "cuts_per_min": 1.87,
+      "avg_brightness": 0.571,
+      "avg_saturation": 0.295,
+      "accents": [
+        "#ee9d4d",
+        "#ba8816",
+        "#684808",
+        "#eb583c"
+      ],
+      "error": null
+    },
+    {
+      "index": 13,
+      "id": "codebruh_-_Why_your_ATM_PIN_only",
+      "url": "_tmp_asset/codebruh.-.Why.your.ATM.PIN.only.has.4.digits.webm",
+      "status": "ok",
+      "title": "codebruh.-.Why.your.ATM.PIN.only.has.4.digits.webm",
+      "uploader": "local-upload",
+      "width": 1080,
+      "height": 1920,
+      "fps_str": "60",
+      "duration": 80.188,
+      "shot_count": 4,
+      "avg_shot_duration": 20.047,
+      "cuts_per_min": 2.24,
+      "avg_brightness": 0.555,
+      "avg_saturation": 0.358,
+      "accents": [
+        "#1754b6",
+        "#eb482d",
+        "#012266",
+        "#b65b08"
+      ],
+      "error": null
+    },
+    {
+      "index": 14,
+      "id": "codebruh_-_Your_Tiger_secretly_L",
+      "url": "_tmp_asset/codebruh.-.Your.Tiger.secretly.LOVES.water.webm",
+      "status": "ok",
+      "title": "codebruh.-.Your.Tiger.secretly.LOVES.water.webm",
+      "uploader": "local-upload",
+      "width": 1080,
+      "height": 1920,
+      "fps_str": "60",
+      "duration": 115.268,
+      "shot_count": 28,
+      "avg_shot_duration": 4.117,
+      "cuts_per_min": 14.05,
+      "avg_brightness": 0.668,
+      "avg_saturation": 0.45,
+      "accents": [
+        "#d27816",
+        "#187b81",
+        "#de8d22",
+        "#ec7d14"
+      ],
+      "error": null
+    },
+    {
+      "index": 15,
+      "id": "codebruh_-_Your_grill_needs_thes",
+      "url": "_tmp_asset/codebruh.-.Your.grill.needs.these.2.Vents.webm",
+      "status": "ok",
+      "title": "codebruh.-.Your.grill.needs.these.2.Vents.webm",
+      "uploader": "local-upload",
+      "width": 1080,
+      "height": 1920,
+      "fps_str": "60",
+      "duration": 101.968,
+      "shot_count": 46,
+      "avg_shot_duration": 2.217,
+      "cuts_per_min": 26.48,
+      "avg_brightness": 0.547,
+      "avg_saturation": 0.456,
+      "accents": [
+        "#d6442a",
+        "#d89304",
+        "#eb5435",
+        "#c43b20"
+      ],
+      "error": null
+    }
+  ]
+}
