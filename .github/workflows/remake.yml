@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       reference_url:
-        description: "URL video referensi (kosongkan untuk demo 1280x720 @ 30fps, 3 detik)"
+        description: "URL video referensi (kosongkan untuk demo 1280x720 @ 30fps, 3.6 detik)"
         required: false
         type: string
         default: ""
@@ -17,10 +17,10 @@ on:
           - preview
           - final
       max_duration:
-        description: "Batas durasi detik (0 = penuh sesuai referensi; default preview 3s)"
+        description: "Batas durasi detik (0 = penuh sesuai referensi)"
         required: false
         type: string
-        default: "3"
+        default: "3.6"
       title:
         description: "Judul utama pada scene Three.js"
         required: false
@@ -30,9 +30,9 @@ on:
         description: "Subjudul pada scene Three.js"
         required: false
         type: string
-        default: "Matched to Reference Resolution & FPS"
+        default: "Multi-Shot Three.js r188 Kit"
       palette:
-        description: "Palet warna Three.js kit"
+        description: "Palet warna cadangan Three.js kit"
         required: true
         type: choice
         default: "cyan-dark"
@@ -42,7 +42,7 @@ on:
           - emerald-tech
           - rose-neon
       voice_text:
-        description: "Teks narasi edge-tts (opsional, kosongkan jika tanpa VO)"
+        description: "Teks narasi edge-tts (otomatis jadi VO + subtitle animasi)"
         required: false
         type: string
         default: ""
@@ -56,11 +56,41 @@ on:
           - id-ID-GadisNeural
           - en-US-AriaNeural
           - en-US-GuyNeural
+      audio_mode:
+        description: "Mode mixing audio"
+        required: true
+        type: choice
+        default: "vo-only"
+        options:
+          - vo-only
+          - ref-audio
+          - vo-plus-ref-ducked
+          - none
+      enable_postprocessing:
+        description: "Aktifkan UnrealBloomPass (mematikan ini lebih cepat di CPU)"
+        required: false
+        type: boolean
+        default: true
+      enable_grade:
+        description: "Aktifkan color grade, vignette & film grain via ffmpeg"
+        required: false
+        type: boolean
+        default: true
+      enable_sfx:
+        description: "Tambahkan SFX sub-impact halus pada tiap pergantian shot"
+        required: false
+        type: boolean
+        default: true
       run_rea_video:
-        description: "Jalankan analisis rea-video pada video referensi"
+        description: "Jalankan analisis rea-video (otomatis pakai VLM jika GEMINI_API_KEY diset)"
         required: false
         type: boolean
         default: false
+      shots_override:
+        description: "Path shots.json kustom di repo (opsional, contoh: threejs-kit/shots.custom.json)"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -95,15 +125,15 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install ffmpeg & yt-dlp
+      - name: Install ffmpeg & Python media deps
         run: |
           if ! command -v ffmpeg >/dev/null 2>&1; then
             sudo apt-get update -qq
             sudo apt-get install -y -qq ffmpeg
           fi
-          pip install --no-cache-dir --upgrade yt-dlp edge-tts
+          pip install --no-cache-dir --upgrade yt-dlp edge-tts Pillow
 
-      - name: Fetch reference video (or generate sample reference)
+      - name: Fetch reference video (or generate sample multi-color reference)
         env:
           REF_URL: ${{ inputs.reference_url }}
         run: |
@@ -119,9 +149,14 @@ jobs:
               rm -f output/reference.*
             fi
           else
-            # Synthetic sample reference (1280x720 @ 30fps, 3s) for instant template testing
-            ffmpeg -y -f lavfi -i testsrc=duration=3:size=1280x720:rate=30 \
-              -c:v libx264 -pix_fmt yuv420p output/ref_input.mp4
+            # Synthetic 2-shot sample reference (1280x720 @ 30fps, 3.6s) with distinct visual cut at 1.8s
+            ffmpeg -y -hide_banner -loglevel error \
+              -f lavfi -i color=c=0x0ea5e9:s=1280x720:r=30:d=1.8 \
+              -f lavfi -i color=c=0xf43f5e:s=1280x720:r=30:d=1.8 \
+              -f lavfi -i sine=frequency=220:duration=3.6 \
+              -filter_complex "[0:v][1:v]concat=n=2:v=1:a=0[v];[2:a]volume=0.05[a]" \
+              -map "[v]" -map "[a]" \
+              -c:v libx264 -pix_fmt yuv420p -c:a aac output/ref_input.mp4
           fi
           ls -lh output/ref_input.mp4
 
@@ -140,13 +175,36 @@ jobs:
             --scale "$SCALE" \
             --max-duration "${MAX_DUR:-0}"
 
-      - name: Optional rea-video analysis
+      - name: Optional rea-video analysis (VLM auto-enabled if GEMINI_API_KEY secret exists)
         if: inputs.run_rea_video == true
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           pip install --no-cache-dir -e ./skills/rea-video
-          rea-video decompose output/ref_input.mp4 -o output/rea-video || rea-video output/ref_input.mp4 -o output/rea-video || true
+          if [ -n "$GEMINI_API_KEY" ]; then
+            echo "Running rea-video with VLM enabled..."
+            rea-video decompose output/ref_input.mp4 -o output/rea-video --vlm || true
+          else
+            echo "GEMINI_API_KEY not set — running deterministic rea-video analysis..."
+            rea-video decompose output/ref_input.mp4 -o output/rea-video || true
+          fi
 
-      - name: Optional edge-tts voiceover
+      - name: Build multi-shot timeline (output/shots.json)
+        env:
+          SHOTS_OVERRIDE: ${{ inputs.shots_override }}
+        run: |
+          OVERRIDE_ARG=""
+          if [ -n "$SHOTS_OVERRIDE" ] && [[ "$SHOTS_OVERRIDE" != *".."* ]] && [ -f "$SHOTS_OVERRIDE" ]; then
+            OVERRIDE_ARG="--override $SHOTS_OVERRIDE"
+          fi
+          python scripts/build_shots.py \
+            --spec output/spec.json \
+            --video output/ref_input.mp4 \
+            --rea-breakdown output/rea-video/breakdown.json \
+            $OVERRIDE_ARG \
+            -o output/shots.json
+
+      - name: Optional edge-tts voiceover & VTT captions
         if: inputs.voice_text != ''
         env:
           VO_TEXT: ${{ inputs.voice_text }}
@@ -164,6 +222,7 @@ jobs:
           KIT_TITLE: ${{ inputs.title }}
           KIT_SUBTITLE: ${{ inputs.subtitle }}
           KIT_PALETTE: ${{ inputs.palette }}
+          ENABLE_POST: ${{ inputs.enable_postprocessing }}
         run: |
           python - <<'PY'
           import json, os
@@ -171,15 +230,18 @@ jobs:
               "title": os.environ.get("KIT_TITLE", "Antygravity Worker"),
               "subtitle": os.environ.get("KIT_SUBTITLE", ""),
               "palette": os.environ.get("KIT_PALETTE", "cyan-dark"),
-              "cameraPreset": "dolly-orbit",
               "showSafeOverlay": True,
+              "postprocessing": os.environ.get("ENABLE_POST", "true").lower() == "true",
+              "bloomStrength": 0.42,
+              "modelPath": "",
+              "hdrPath": "",
           }
           with open("output/kit.config.json", "w", encoding="utf-8") as f:
               json.dump(cfg, f, indent=2)
           print(json.dumps(cfg, indent=2))
           PY
 
-      - name: Install Three.js r188 kit dependencies
+      - name: Install Three.js r188 kit dependencies (including bundled Inter font)
         working-directory: threejs-kit
         run: pnpm install --no-frozen-lockfile
 
@@ -188,43 +250,52 @@ jobs:
           pip install --no-cache-dir playwright
           playwright install --with-deps chromium
 
-      - name: Render Three.js frames matching reference spec
+      - name: Render multi-shot Three.js frames matching reference spec & captions
         run: |
           python scripts/render_kit.py \
             --spec output/spec.json \
+            --shots output/shots.json \
+            --vtt output/vo.vtt \
             --kit-dir threejs-kit \
             --config output/kit.config.json \
             --frames-dir output/frames
 
-      - name: Encode MP4 with ffmpeg at exact reference FPS & resolution
+      - name: Finish, color grade, mix audio & encode MP4
+        env:
+          AUDIO_MODE: ${{ inputs.audio_mode }}
+          ENABLE_GRADE: ${{ inputs.enable_grade }}
+          ENABLE_SFX: ${{ inputs.enable_sfx }}
         run: |
-          FPS_STR=$(python -c "import json; print(json.load(open('output/spec.json'))['fps_str'])")
-          if [ -f output/vo.mp3 ]; then
-            ffmpeg -y \
-              -framerate "$FPS_STR" \
-              -i "output/frames/frame_%05d.png" \
-              -i output/vo.mp3 \
-              -map 0:v:0 -map 1:a:0 \
-              -r "$FPS_STR" \
-              -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p \
-              -c:a aac -b:a 192k \
-              -shortest \
-              output/remake.mp4
-          else
-            ffmpeg -y \
-              -framerate "$FPS_STR" \
-              -i "output/frames/frame_%05d.png" \
-              -r "$FPS_STR" \
-              -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p \
-              output/remake.mp4
-          fi
+          GRADE_FLAG=""
+          SFX_FLAG=""
+          if [ "$ENABLE_GRADE" = "true" ]; then GRADE_FLAG="--grade"; fi
+          if [ "$ENABLE_SFX" = "true" ]; then SFX_FLAG="--enable-sfx"; fi
+          python scripts/finish_grade.py \
+            --spec output/spec.json \
+            --shots output/shots.json \
+            --frames-dir output/frames \
+            --ref-video output/ref_input.mp4 \
+            --vo output/vo.mp3 \
+            --audio-mode "$AUDIO_MODE" \
+            $GRADE_FLAG \
+            $SFX_FLAG \
+            -o output/remake.mp4
 
-          # Verify output spec with ffprobe
           ffprobe -v error -select_streams v:0 \
             -show_entries stream=width,height,r_frame_rate,avg_frame_rate,duration,codec_name,pix_fmt \
             -of json output/remake.mp4 | tee output/output_spec.json
 
-          # Clean raw PNG frames to keep artifact compact
+      - name: Generate side-by-side comparison sheet (REF vs REMAKE)
+        run: |
+          python scripts/compare_sheet.py \
+            --ref output/ref_input.mp4 \
+            --remake output/remake.mp4 \
+            --shots output/shots.json \
+            --spec output/spec.json \
+            -o output/compare_sheet.png
+
+      - name: Cleanup raw PNG frames & source video
+        run: |
           rm -rf output/frames output/ref_input.mp4
           ls -lh output/
 

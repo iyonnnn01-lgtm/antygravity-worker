@@ -1,40 +1,32 @@
 # antygravity-worker
 
-Template **cloud worker berbasis GitHub Actions** untuk menganalisis video referensi, membangun **kit Three.js r188**, dan merender video MP4 dengan **resolusi & FPS yang otomatis mengikuti video referensi** — tanpa membebani HP.
+Template **cloud worker berbasis GitHub Actions** untuk menganalisis video referensi, membangun **kit Three.js r188 multi-shot**, dan merender video MP4 dengan **resolusi & FPS yang otomatis mengikuti video referensi** — tanpa membebani HP.
 
 ## Quickstart (Untuk Banyak Pengguna)
 1. Jadikan repo ini **Public** dan aktifkan **Template repository** di *Settings* GitHub.
-2. Pengguna lain cukup klik **"Use this template"** → salinan worker pribadi otomatis dibuat di akun masing-masing (kuota, secrets, dan artifact terpisah & aman).
-3. Buka tab **Actions** → pilih **Remake Video Pipeline** (`remake.yml`) → klik **Run workflow**.
-4. Unduh hasil render (`remake.mp4`, `spec.json`, `output_spec.json`, dan optional `vo.mp3` / `vo.vtt` / laporan `rea-video`) di bagian **Artifacts**.
+2. Pengguna lain klik **"Use this template"** → punya salinan cloud worker sendiri (kuota, secrets, dan artifact terpisah & aman).
+3. *(Opsional)* Tambahkan **`GEMINI_API_KEY`** di **Settings → Secrets and variables → Actions** agar `rea-video` / `claude-video` dapat memakai mode VLM (melihat isi video referensi).
+4. Buka tab **Actions** → pilih **Remake Video Pipeline** (`remake.yml`) → klik **Run workflow**.
+5. Unduh hasil di **Artifacts → `remake-output`**: `remake.mp4`, `compare_sheet.png` (side-by-side `REF | REMAKE`), `spec.json`, `shots.json`, `output_spec.json`, serta optional `vo.mp3` / `vo.vtt` / `rea-video/`.
 
-## Alur Otomatis `remake.yml`
-1. **Fetch referensi** (`yt-dlp` dari `reference_url`, atau video demo `1280×720 @ 30 fps` jika kosong).
-2. **Baca spesifikasi asli** (`scripts/probe_spec.py` via `ffprobe`) → menulis `output/spec.json` berisi resolusi genap kompatibel H.264, FPS rasional eksak (mis. `30000/1001` = `29.97`), durasi, dan info audio.
-   - Mode `preview`: `scale=0.5` untuk uji cepat.
-   - Mode `final`: `scale=1.0` — **100% mengikuti resolusi & FPS asli video referensi**.
-3. **Opsional**: jalankan analisis `rea-video` (`run_rea_video: true`) dan buat voiceover `edge-tts` (`voice_text`).
-4. **Render Three.js r188** (`threejs-kit/` + `scripts/render_kit.py` via Playwright Chromium/SwiftShader) secara deterministik frame-by-frame (`window.__renderAt(t)`).
-5. **Encode & verifikasi** (`ffmpeg` H.264 `yuv420p` pada FPS eksak referensi + cek ulang dengan `ffprobe` → `output/output_spec.json`).
+## Pipeline `remake.yml` (6 Upgrade Lengkap)
+1. **Dynamic Spec (`scripts/probe_spec.py`)** — `ffprobe` membaca resolusi & FPS rasional asli referensi (mode `final` = `100%` persis; mode `preview` = `0.5×`).
+2. **Multi-Shot Engine (`scripts/build_shots.py` → `output/shots.json`)** — Otomatis mengambil cut point dari `rea-video` (atau deteksi scene cut `ffmpeg`), mengekstrak warna aksen dominan tiap shot, lalu memasangkannya ke 5 subjek 3D + 6 gerakan kamera `shot-director` + transisi (`cut`, `flash-soft`, `zoom-punch`, `fade`). Mendukung `shots_override` manual!
+3. **Aset Nyata & Font Offline (`threejs-kit/`)** — Three.js **`0.188.0`**, font **`@fontsource/inter`** lokal (tanpa CDN), `RoomEnvironment` prosedural, plus dukungan drop-in `.glb` (`GLTFLoader`) dan `.hdr` (`HDRLoader`) di `threejs-kit/assets/`.
+4. **Post-Processing & Film Finishing** — `EffectComposer` + `UnrealBloomPass` + `OutputPass` di WebGL, dilanjutkan `scripts/finish_grade.py` di `ffmpeg` (color eq, vignette, film grain, fade in/out, dan `-14 LUFS` `loudnorm`).
+5. **Audio Layer & Subtitle Animasi** — Opsi mixing (`vo-only`, `ref-audio`, `vo-plus-ref-ducked`, `none`), SFX sub-impact halus pada tiap cut (`enable_sfx`), serta parsing `.vtt` menjadi **animated karaoke captions** safe-zone 9:16 & 16:9.
+6. **VLM & Side-by-Side QA (`scripts/compare_sheet.py`)** — Dukungan otomatis `GEMINI_API_KEY` secret untuk `rea-video --vlm`, plus gambar **`output/compare_sheet.png`** yang membandingkan frame referensi vs frame hasil render di setiap titik tengah shot.
 
-## Workflow yang Tersedia
-- **`remake.yml`** — Pipeline utama: video referensi → `spec.json` → `threejs-kit` → `remake.mp4`.
-- **`worker.yml`** — Runner serbaguna aman (`all`, `node`, `python`, `edge-tts`, `ffmpeg`, `yt-dlp`, `chrome`). Input shell bebas telah dihapus agar aman untuk repo publik.
-- **`skills.yml`** — Verifikasi & runner untuk 5 paket AI Agent Skills di folder `skills/`.
-- **`edge-tts.yml`** — Generator audio Text-to-Speech (`edge-tts`) + subtitle `.vtt`.
+## Catatan GPU & Performa
+- Runner gratis `ubuntu-latest` bekerja di CPU (Chromium SwiftShader). Untuk uji cepat gunakan `mode: preview` (atau matikan `enable_postprocessing`).
+- Jika memiliki self-hosted GPU runner, cukup ganti `runs-on: ubuntu-latest` di workflow ke label runner GPU Anda.
 
-## Struktur Repo
-- `threejs-kit/` — Starter kit **Three.js `0.188.0`** (`index.html`, `scene.js`, `kit.config.json`, `package.json`). Edit `scene.js` atau `kit.config.json` untuk mengganti gaya visual, kamera, atau teks.
-- `scripts/probe_spec.py` — Ekstraktor resolusi & FPS asli via `ffprobe`.
-- `scripts/render_kit.py` — Renderer headless Playwright + WebGL SwiftShader.
-- `scripts/hello.mjs` & `scripts/hello.py` — Contoh script dasar Node.js & Python.
-- `skills/` — 5 paket AI Agent Skills:
-  1. **`rea-video`** — Reverse-engineering video shot-by-shot (`VIDEO.md`).
-  2. **`claude-video`** — Pipeline `/watch` (`yt-dlp` + `ffmpeg` + opsional `GEMINI_API_KEY` via Secrets).
-  3. **`threejs-skills`** — 18 modul `SKILL.md` Three.js r188 / WebGPU / R3F.
-  4. **`cinematic-skills`** — `shot-director` & `still-to-film`.
-  5. **`webapp-testing`** — Skill + `scripts/with_server.py` (Playwright).
+## Workflow & Struktur Repo
+- **`remake.yml`** — Pipeline utama referensi → `shots.json` → `threejs-kit` → `finish_grade.py` → `remake.mp4` + `compare_sheet.png`.
+- **`worker.yml`** — Runner aman (`all`, `node`, `python`, `edge-tts`, `ffmpeg`, `yt-dlp`, `chrome`).
+- **`skills.yml`** — Runner & verifikasi 5 paket skill di `skills/` (`rea-video`, `claude-video`, `threejs-skills`, `cinematic-skills`, `webapp-testing`).
+- **`edge-tts.yml`** — Generator TTS khusus.
 
 ## Keamanan & Lisensi
-- Jangan pernah menaruh token/API key langsung di dalam file repo; gunakan **Settings → Secrets and variables → Actions** (mis. `GEMINI_API_KEY`).
-- Kode template ini berlisensi **MIT** (lihat `LICENSE`). Masing-masing skill di `skills/` tetap mengikuti lisensi aslinya.
+- Jangan pernah menaruh token/API key langsung di dalam repo; gunakan **GitHub Secrets**.
+- Kode template berlisensi **MIT** (lihat `LICENSE`); skill pihak ketiga di `skills/` tetap mengikuti lisensi aslinya.

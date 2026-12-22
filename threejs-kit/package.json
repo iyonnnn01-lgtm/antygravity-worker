@@ -1,10 +1,11 @@
 {
   "name": "antygravity-threejs-kit",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "Deterministic Three.js r188 starter video kit matching reference video resolution and FPS",
+  "description": "Deterministic multi-shot Three.js r188 video kit with post-processing, bundled fonts, GLB/HDR support, and animated captions",
   "dependencies": {
+    "@fontsource/inter": "^5.2.8",
     "three": "0.188.0"
   }
 }
