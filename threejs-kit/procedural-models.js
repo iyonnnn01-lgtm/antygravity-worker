@@ -77,71 +77,71 @@ export function buildProceduralPlatypus() {
   g.add(bill);
 
   // Nostril dots
-  const dotGeo = new THREE.SphereGeometry(0.032, 10, 10);
+  const dotGeo = new THREE.SphereGeometry(0.028, 10, 10);
   const dotMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
   for (const side of [-1, 1]) {
     const n = new THREE.Mesh(dotGeo, dotMat);
-    n.position.set(side * 0.09, 0.51, 1.66);
+    n.position.set(side * 0.085, 0.51, 1.62);
     g.add(n);
   }
 
-  // Expressive eyes + eyelids (can blink via scale/position in animation!)
-  const eyes = [];
+  // Cute visible dark eyes with tiny specular glint + downward-closing eyelids
   const lids = [];
-  const eyeGeo = new THREE.SphereGeometry(0.068, 12, 12);
-  const pupilGeo = new THREE.SphereGeometry(0.034, 10, 10);
+  const eyeGeo = new THREE.SphereGeometry(0.072, 14, 14);
+  const glintGeo = new THREE.SphereGeometry(0.017, 8, 8);
   const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const lidGeo = new THREE.SphereGeometry(0.075, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55);
+  const lidGeo = new THREE.SphereGeometry(0.082, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56);
   const lidMat = new THREE.MeshToonMaterial({ color: fur, gradientMap: grad, side: THREE.DoubleSide });
 
   for (const side of [-1, 1]) {
     const eye = new THREE.Group();
     const ball = new THREE.Mesh(eyeGeo, dotMat);
-    const glint = new THREE.Mesh(pupilGeo, whiteMat);
-    glint.position.set(side * 0.015, 0.028, 0.048);
+    const glint = new THREE.Mesh(glintGeo, whiteMat);
+    glint.position.set(side * 0.024, 0.032, 0.058);
     eye.add(ball, glint);
-    eye.position.set(side * 0.31, 0.69, 1.15);
+    // Position higher & slightly farther out so both dark eyes read clearly in 3/4 view
+    eye.position.set(side * 0.34, 0.72, 1.12);
     g.add(eye);
-    eyes.push(eye);
 
     const lid = new THREE.Mesh(lidGeo, lidMat);
     lid.position.copy(eye.position);
-    lid.rotation.x = -0.9; // open by default
+    // Open: rotated far back (-Math.PI * 0.65); Closed: rotated forward over eye (+0.15)
+    lid.rotation.x = -Math.PI * 0.65;
     g.add(lid);
     lids.push(lid);
   }
 
   // Signature wide flat beaver paddle tail
-  const tail = toonPart(new THREE.SphereGeometry(0.46, 20, 14), fur, 1.055);
-  tail.scale.set(0.95, 0.24, 1.62);
-  tail.position.set(0, 0.34, -1.25);
-  tail.rotation.x = -0.06;
+  const tail = toonPart(new THREE.SphereGeometry(0.5, 22, 14), fur, 1.055);
+  tail.scale.set(0.92, 0.22, 1.75);
+  tail.position.set(0, 0.34, -1.38);
+  tail.rotation.x = -0.05;
   g.add(tail);
 
-  // 4 splayed webbed feet resting cleanly on ground (y ~ 0)
-  const legGeo = new THREE.BoxGeometry(0.28, 0.22, 0.34);
-  const webGeo = new THREE.CylinderGeometry(0.18, 0.24, 0.07, 12);
+  // 4 smooth rounded legs + splayed webbed feet resting cleanly on ground (y ~ 0)
+  const legGeo = new THREE.CapsuleGeometry(0.13, 0.16, 6, 12);
+  const webGeo = new THREE.CylinderGeometry(0.17, 0.23, 0.065, 12);
   const footCoords = [
-    [-0.58, 0.14, 0.52, -0.35],
-    [0.58, 0.14, 0.52, 0.35],
-    [-0.56, 0.14, -0.46, -0.5],
-    [0.56, 0.14, -0.46, 0.5],
+    [-0.56, 0.16, 0.52, -0.35],
+    [0.56, 0.16, 0.52, 0.35],
+    [-0.54, 0.16, -0.46, -0.5],
+    [0.54, 0.16, -0.46, 0.5],
   ];
   for (const [fx, fy, fz, yaw] of footCoords) {
     const leg = toonPart(legGeo, fur, 1.07);
-    leg.position.set(fx * 0.88, fy + 0.08, fz);
-    leg.rotation.y = yaw;
+    leg.position.set(fx * 0.9, fy + 0.04, fz);
+    leg.rotation.z = fx < 0 ? 0.28 : -0.28;
     g.add(leg);
 
     const web = toonPart(webGeo, footColor, 1.07);
-    web.scale.set(1.05, 1, 1.35);
-    web.position.set(fx * 1.12, 0.04, fz + 0.16);
+    web.scale.set(1.05, 1, 1.38);
+    web.position.set(fx * 1.12, 0.035, fz + 0.14);
     web.rotation.y = yaw;
     g.add(web);
   }
 
-  // Rotate slightly angled toward camera for strong 3/4 silhouette on Frame 0
-  g.rotation.y = -0.58;
+  // True 3/4 side profile so bill, body, webbed feet AND wide beaver tail all read clearly!
+  g.rotation.y = 1.08;
   g.userData.lids = lids;
   g.userData.tail = tail;
   return g;

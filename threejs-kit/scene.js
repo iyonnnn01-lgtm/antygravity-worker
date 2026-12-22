@@ -401,9 +401,9 @@ window.__renderAt = function (timeSec) {
 
   if (isPlatypus && platypusGroup.userData.lids) {
     // Natural blink/close-eyes motion matching "if your platypus closes her eyes"
-    const blink = Math.max(0, Math.min(1, (timeSec - 0.85) / 0.55));
+    const blink = Math.max(0, Math.min(1, (timeSec - 0.85) / 0.5));
     for (const lid of platypusGroup.userData.lids) {
-      lid.rotation.x = -0.9 + blink * 0.95;
+      lid.rotation.x = -Math.PI * 0.65 + blink * (Math.PI * 0.65 + 0.12);
     }
     if (platypusGroup.userData.tail) {
       platypusGroup.userData.tail.rotation.y = Math.sin(timeSec * 2.2) * 0.08;

@@ -150,10 +150,17 @@ export function buildStage(stageName = "backyard-day") {
       lawn.rotation.x = -Math.PI / 2;
       lawn.position.y = groundY;
       group.add(lawn);
-      // Subtle grass path patch under subject
-      const pad = withInkEdges(new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.4, 0.08, 28), inkMat(0xbeb5a5)), 35, 0.7);
-      pad.position.y = groundY + 0.04;
-      group.add(pad);
+      // Warm stone patio tiles in foreground (matches codebruh backyard look)
+      const tileGeo = new THREE.BoxGeometry(1.88, 0.08, 1.38);
+      for (let gx = -3; gx <= 3; gx++) {
+        const stagger = (gx % 2 === 0 ? 0 : 0.45);
+        for (let gz = -1; gz <= 4; gz++) {
+          const shade = ((gx + gz) % 2 === 0) ? 0xc09b72 : 0xb38e66;
+          const tile = withInkEdges(new THREE.Mesh(tileGeo, inkMat(shade)), 30, 0.65);
+          tile.position.set(gx * 1.94, groundY + 0.04, gz * 1.44 + stagger - 0.4);
+          group.add(tile);
+        }
+      }
       // Wooden fence
       addFence(group, 22, -4.8, groundY);
       // Neighbor house silhouette behind fence
