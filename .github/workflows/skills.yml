@@ -1,0 +1,134 @@
+name: Antygravity Skills Runner
+
+on:
+  workflow_dispatch:
+    inputs:
+      skill:
+        description: "Skill yang ingin diverifikasi atau dijalankan"
+        required: true
+        type: choice
+        default: "verify-all"
+        options:
+          - verify-all
+          - rea-video
+          - claude-video
+          - webapp-testing
+          - threejs-skills
+          - cinematic-skills
+      target:
+        description: "URL atau path file target (opsional)"
+        required: false
+        type: string
+        default: ""
+      question:
+        description: "Pertanyaan / argumen tambahan (opsional, untuk claude-video / rea-video)"
+        required: false
+        type: string
+        default: ""
+
+jobs:
+  run-skill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare output directory
+        run: mkdir -p output
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install system media tools (ffmpeg & yt-dlp)
+        if: inputs.skill == 'verify-all' || inputs.skill == 'rea-video' || inputs.skill == 'claude-video'
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+          pip install --no-cache-dir --upgrade yt-dlp
+          ffmpeg -version | head -n 1
+          yt-dlp --version
+
+      - name: Install rea-video
+        if: inputs.skill == 'verify-all' || inputs.skill == 'rea-video'
+        run: |
+          pip install --no-cache-dir -e ./skills/rea-video
+          rea-video --help | head -n 20
+
+      - name: Verify / Run claude-video (watch)
+        if: inputs.skill == 'verify-all' || inputs.skill == 'claude-video'
+        env:
+          TARGET: ${{ inputs.target }}
+          QUESTION: ${{ inputs.question }}
+          SKILL_MODE: ${{ inputs.skill }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python skills/claude-video/skills/watch/scripts/setup.py --json > output/claude-video-setup.json || true
+          cat output/claude-video-setup.json
+          if [ "$SKILL_MODE" = "claude-video" ] && [ -n "$TARGET" ]; then
+            if [ -n "$QUESTION" ]; then
+              python skills/claude-video/skills/watch/scripts/watch.py "$TARGET" --question "$QUESTION" > output/claude-video-report.md
+            else
+              python skills/claude-video/skills/watch/scripts/watch.py "$TARGET" > output/claude-video-report.md
+            fi
+          fi
+
+      - name: Run rea-video (optional target)
+        if: inputs.skill == 'rea-video' && inputs.target != ''
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          if [[ "$TARGET" == http://* || "$TARGET" == https://* ]]; then
+            yt-dlp -o "output/input.%(ext)s" --no-playlist "$TARGET"
+            VIDEO_FILE=$(ls output/input.* | head -n 1)
+          else
+            VIDEO_FILE="$TARGET"
+          fi
+          rea-video "$VIDEO_FILE" -o output/rea-video-out || rea-video analyze "$VIDEO_FILE" -o output/rea-video-out
+
+      - name: Install & verify Playwright (webapp-testing)
+        if: inputs.skill == 'verify-all' || inputs.skill == 'webapp-testing'
+        run: |
+          pip install --no-cache-dir playwright
+          playwright install --with-deps chromium
+          python skills/webapp-testing/scripts/with_server.py --help > output/webapp-testing-help.txt
+          head -n 20 output/webapp-testing-help.txt
+
+      - name: Save skills verification report
+        env:
+          SKILL_MODE: ${{ inputs.skill }}
+        run: |
+          {
+            echo "Skill mode: $SKILL_MODE"
+            echo "SKILL.md count: $(find skills -name 'SKILL.md' | wc -l)"
+            echo "--- Installed SKILL.md files ---"
+            find skills -name "SKILL.md" | sort
+            echo "--- Tool checks ---"
+            echo "Python: $(python --version)"
+            if command -v rea-video >/dev/null 2>&1; then
+              echo "rea-video: installed"
+            fi
+            if command -v yt-dlp >/dev/null 2>&1; then
+              echo "yt-dlp: $(yt-dlp --version)"
+            fi
+            if command -v ffmpeg >/dev/null 2>&1; then
+              echo "ffmpeg: $(ffmpeg -version | head -n 1)"
+            fi
+            if python -c "import playwright" >/dev/null 2>&1; then
+              echo "playwright: installed"
+            fi
+          } | tee output/skills-report.txt
+
+      - name: Upload skills output artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: skills-output
+          path: output/
+          if-no-files-found: warn
+          retention-days: 7
