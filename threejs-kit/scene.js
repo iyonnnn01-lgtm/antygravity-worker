@@ -451,9 +451,19 @@ window.__renderAt = function (timeSec) {
     camera.rotateZ(camState.rollRad);
   }
 
-  // Yellow comic callout label per shot
-  if (shot.callout) {
-    calloutEl.textContent = String(shot.callout);
+  // Yellow comic callout label per shot (supports static shot.callout OR timed shot.calloutAt / shot.callouts[])
+  let calloutText = "";
+  if (Array.isArray(shot.callouts) && shot.callouts.length > 0) {
+    const activeCallout = [...shot.callouts]
+      .sort((a, b) => Number(a.at || 0) - Number(b.at || 0))
+      .filter((c) => localT >= Number(c.at || 0) && (c.until == null || localT <= Number(c.until)))
+      .pop();
+    calloutText = activeCallout ? String(activeCallout.text || "") : "";
+  } else if (shot.callout) {
+    calloutText = localT >= Number(shot.calloutAt || 0) ? String(shot.callout) : "";
+  }
+  if (calloutText) {
+    calloutEl.textContent = calloutText;
     calloutEl.style.display = "block";
   } else {
     calloutEl.style.display = "none";

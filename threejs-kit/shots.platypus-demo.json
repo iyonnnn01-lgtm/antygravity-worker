@@ -1,6 +1,6 @@
 {
-  "source_method": "manual-claude-demo",
-  "duration": 2.0,
+  "source_method": "measured-codebruh-keyframes",
+  "duration": 3.0,
   "width": 540,
   "height": 960,
   "fps_str": "60",
@@ -10,19 +10,23 @@
     {
       "id": "shot_01",
       "start": 0.0,
-      "end": 2.0,
-      "duration": 2.0,
-      "camera": "combined",
-      "easing": "smooth",
-      "handheld": "restrained",
-      "stages": [
-        { "at": 0.0, "move": "truck-left" },
-        { "at": 0.45, "move": "dolly-zoom" }
-      ],
+      "end": 3.0,
+      "duration": 3.0,
+      "camera": "keyframes",
+      "livingDrift": true,
       "subject": "platypus",
       "transition": "cut",
       "accentColor": "#f38112",
-      "callout": "",
+      "callouts": [
+        { "at": 1.95, "text": "Don't interrupt!" }
+      ],
+      "keyframes": [
+        { "t": 0.0,  "pos": [-1.4, 4.2, 10.6],  "lookAt": [0.0, -0.78, 0.0], "fov": 48, "ease": "linear" },
+        { "t": 0.72, "pos": [0.4, -0.18, 9.6],  "lookAt": [0.0, -0.72, 0.0], "fov": 48, "ease": "in-out-quint" },
+        { "t": 1.75, "pos": [0.0, -0.12, 8.85], "lookAt": [0.0, -0.70, 0.0], "fov": 46, "ease": "smooth" },
+        { "t": 2.45, "pos": [-0.9, 1.35, 11.4], "lookAt": [0.0, -0.45, 0.0], "fov": 50, "ease": "ease-out-quart" },
+        { "t": 3.0,  "pos": [-0.7, 1.25, 11.15],"lookAt": [0.0, -0.45, 0.0], "fov": 50, "ease": "smooth" }
+      ],
       "headline": "",
       "subline": ""
     }
