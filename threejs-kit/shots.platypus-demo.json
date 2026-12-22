@@ -1,5 +1,5 @@
 {
-  "source_method": "measured-codebruh-keyframes",
+  "source_method": "measured-codebruh-keyframes-wide",
   "duration": 3.0,
   "width": 540,
   "height": 960,
@@ -21,11 +21,11 @@
         { "at": 1.95, "text": "Don't interrupt!" }
       ],
       "keyframes": [
-        { "t": 0.0,  "pos": [-1.4, 4.2, 10.6],  "lookAt": [0.0, -0.78, 0.0], "fov": 48, "ease": "linear" },
-        { "t": 0.72, "pos": [0.4, -0.18, 9.6],  "lookAt": [0.0, -0.72, 0.0], "fov": 48, "ease": "in-out-quint" },
-        { "t": 1.75, "pos": [0.0, -0.12, 8.85], "lookAt": [0.0, -0.70, 0.0], "fov": 46, "ease": "smooth" },
-        { "t": 2.45, "pos": [-0.9, 1.35, 11.4], "lookAt": [0.0, -0.45, 0.0], "fov": 50, "ease": "ease-out-quart" },
-        { "t": 3.0,  "pos": [-0.7, 1.25, 11.15],"lookAt": [0.0, -0.45, 0.0], "fov": 50, "ease": "smooth" }
+        { "t": 0.0,  "pos": [-2.0, 5.2, 13.6], "lookAt": [0.0, -0.78, 0.0], "fov": 60, "ease": "linear" },
+        { "t": 0.72, "pos": [0.5, 0.65, 11.8], "lookAt": [0.0, -0.68, 0.0], "fov": 58, "ease": "in-out-quint" },
+        { "t": 1.75, "pos": [0.0, 0.55, 10.6], "lookAt": [0.0, -0.66, 0.0], "fov": 56, "ease": "smooth" },
+        { "t": 2.45, "pos": [-1.2, 2.35, 14.5],"lookAt": [0.0, -0.35, 0.0], "fov": 62, "ease": "ease-out-quart" },
+        { "t": 3.0,  "pos": [-0.9, 2.2, 14.1], "lookAt": [0.0, -0.35, 0.0], "fov": 62, "ease": "smooth" }
       ],
       "headline": "",
       "subline": ""

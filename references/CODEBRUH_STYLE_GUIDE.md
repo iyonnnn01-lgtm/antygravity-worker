@@ -36,6 +36,7 @@ Never leave a `.glb` asset floating in an empty void. Always anchor it in a buil
 
 ## 5. Measured Camera Grammar (Optical-Flow Analysis of 5 Reference Videos)
 Real dense optical-flow measurements across *Platypus, Drone, ATM PIN, Tiger,* and *Alien Cat*:
+- **9:16 Portrait Framing Rule (Wide & Breathable!)**: Use vertical **FOV `58°–62°`** (NOT narrow `42°–48°`) and keep the main subject around **`35%–55%` of frame width** on establishing/reveal beats (never cramped at `85%–95%`). Show surrounding world context (lawn borders, fence, props, sky).
 - **Almost ZERO static frames (`0.0%` – `1.0%`)** — the camera **always breathes/glides** (`livingDrift: true` by default in `threejs-kit/camera-rig.js`).
 - **Move distribution**:
   - **`push-in` / `pull-out` depth breathing: ~48%–62%** (4 of 5 videos open right at `t=0.25s` with a `push-in`!)

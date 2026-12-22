@@ -157,8 +157,8 @@ if (isToon) {
   scene.add(grid);
 }
 
-const baseFov = isPortrait ? 48 : 40;
-const camera = new THREE.PerspectiveCamera(baseFov, spec.width / spec.height, 0.1, 140);
+const baseFov = isPortrait ? 60 : 44;
+const camera = new THREE.PerspectiveCamera(baseFov, spec.width / spec.height, 0.1, 160);
 
 // Lighting
 const pmremGenerator = new THREE.PMREMGenerator(renderer);
@@ -420,8 +420,8 @@ window.__renderAt = function (timeSec) {
   arrowGroup.visible = Boolean(shot.showArrow);
   arrowGroup.rotation.y = timeSec * 1.25;
 
-  // Full 22-move shot-director camera rig (pan/truck/tilt/pedestal/dolly/zoom/dolly-zoom/crane/drone/pov/fpv/roll/combined)
-  const baseDist = isPlatypus ? (isPortrait ? 10.4 : 7.4) : (isPortrait ? 8.6 : 7.0);
+  // Full 22-move shot-director camera rig — widened portrait distances so hero keeps generous world breathing room (~40-55% width)
+  const baseDist = isPlatypus ? (isPortrait ? 13.0 : 8.6) : (isPortrait ? 11.2 : 8.0);
   const centerY = isPlatypus ? floorTopY + 0.58 : groundY + 1.35;
   const camState = evaluateCameraRig(shot, localT, shotDur, {
     dist: baseDist,

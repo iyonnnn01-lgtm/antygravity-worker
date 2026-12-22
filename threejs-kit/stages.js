@@ -145,27 +145,34 @@ export function buildStage(stageName = "backyard-day") {
     default: {
       skyHex = 0x7fc4f5;
       groundY = -1.2;
-      // Bright green lawn
-      const lawn = new THREE.Mesh(new THREE.PlaneGeometry(42, 42), inkMat(0x68a33e));
+      // Wide bright green lawn (fills wider 60° FOV shots cleanly)
+      const lawn = new THREE.Mesh(new THREE.PlaneGeometry(72, 72), inkMat(0x68a33e));
       lawn.rotation.x = -Math.PI / 2;
       lawn.position.y = groundY;
       group.add(lawn);
-      // Warm stone patio tiles with extended grout base (fills full portrait foreground even on wide pull-out reveals)
-      const groutBase = new THREE.Mesh(new THREE.BoxGeometry(20.0, 0.04, 19.0), inkMat(0x7c6148));
+      // Warm stone patio walkway (leaves visible green lawn framing left & right in wide 9:16 shots!)
+      const groutBase = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.04, 22.0), inkMat(0x7c6148));
       groutBase.position.set(0, groundY + 0.02, 6.2);
       group.add(groutBase);
       const tileGeo = new THREE.BoxGeometry(1.9, 0.08, 1.4);
-      for (let gx = -5; gx <= 5; gx++) {
+      for (let gx = -2; gx <= 2; gx++) {
         const stagger = (gx % 2 === 0 ? 0 : 0.45);
-        for (let gz = -1; gz <= 9; gz++) {
+        for (let gz = -1; gz <= 10; gz++) {
           const shade = ((gx + gz) % 2 === 0) ? 0xc09b72 : 0xb38e66;
           const tile = withInkEdges(new THREE.Mesh(tileGeo, inkMat(shade)), 30, 0.65);
           tile.position.set(gx * 1.94, groundY + 0.04, gz * 1.44 + stagger - 0.4);
           group.add(tile);
         }
       }
-      // Wooden fence
-      addFence(group, 22, -4.8, groundY);
+      // Subtle backyard props (reeds left, stepping patch & wooden fence wider for open framing)
+      for (let i = 0; i < 4; i++) {
+        const stalk = withInkEdges(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 2.2 + (i % 2) * 0.6, 8), inkMat(0x558b2f)), 30, 0.7);
+        stalk.position.set(-5.8 + i * 0.24, groundY + 1.1, -3.4 + (i % 2) * 0.18);
+        stalk.rotation.z = (i - 1.5) * 0.05;
+        group.add(stalk);
+      }
+      // Wooden fence (wider span for 60° FOV)
+      addFence(group, 34, -4.8, groundY);
       // Neighbor house silhouette behind fence
       const house = withInkEdges(new THREE.Mesh(new THREE.BoxGeometry(6.4, 4.5, 4), inkMat(0xd4a373)));
       house.position.set(-4.2, groundY + 3.4, -8.2);
