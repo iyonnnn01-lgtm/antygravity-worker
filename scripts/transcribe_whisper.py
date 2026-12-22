@@ -97,10 +97,21 @@ def compute_audio_envelope(audio_path: Path, fps: float, duration: float, sample
 
 def transcribe_faster_whisper(audio_path: Path, model_size: str, language: str | None) -> tuple[str, list[dict]]:
     from faster_whisper import WhisperModel
+    import numpy as np
+
+    # Decode via ffmpeg to 16kHz mono float32 PCM so faster-whisper bypasses PyAV version breaks
+    # (e.g. av>=14 removing metadata_errors kwarg used inside faster_whisper.audio.decode_audio).
+    pcm = subprocess.check_output(
+        [
+            "ffmpeg", "-v", "error", "-i", str(audio_path),
+            "-f", "s16le", "-acodec", "pcm_s16le", "-ac", "1", "-ar", "16000", "-",
+        ]
+    )
+    audio_f32 = np.frombuffer(pcm, dtype=np.int16).astype(np.float32) / 32768.0
 
     model = WhisperModel(model_size, device="cpu", compute_type="int8")
     segments_iter, info = model.transcribe(
-        str(audio_path),
+        audio_f32,
         language=None if not language or language == "auto" else language,
         word_timestamps=True,
         vad_filter=True,
