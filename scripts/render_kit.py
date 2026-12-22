@@ -77,8 +77,16 @@ def main() -> None:
     parser.add_argument("--vtt", default="output/vo.vtt", help="Optional VTT subtitles for animated captions")
     parser.add_argument("--kit-dir", default="threejs-kit", help="Path to threejs-kit directory")
     parser.add_argument("--config", default="output/kit.config.json", help="Optional override config JSON")
-    parser.add_argument("--frames-dir", default="output/frames", help="Output PNG frames directory")
+    parser.add_argument("--frames-dir", default="output/frames", help="Output frames directory")
+    parser.add_argument("--shard-index", type=int, default=0, help="0-based shard index for parallel rendering")
+    parser.add_argument("--shard-count", type=int, default=1, help="Total number of parallel render shards")
+    parser.add_argument("--format", default="png", choices=["png", "jpg"], help="Frame image format")
     args = parser.parse_args()
+
+    if args.shard_count < 1:
+        raise ValueError("--shard-count must be >= 1")
+    if not (0 <= args.shard_index < args.shard_count):
+        raise ValueError("--shard-index must satisfy 0 <= shard_index < shard_count")
 
     spec_path = Path(args.spec)
     shots_path = Path(args.shots)
@@ -91,6 +99,16 @@ def main() -> None:
     height = int(spec["height"])
     fps = float(spec["fps"])
     total_frames = int(spec["total_frames"])
+
+    base = total_frames // args.shard_count
+    rem = total_frames % args.shard_count
+    start_idx = args.shard_index * base + min(args.shard_index, rem)
+    shard_frames = base + (1 if args.shard_index < rem else 0)
+    end_idx = start_idx + shard_frames
+
+    if shard_frames == 0:
+        print(f"Shard {args.shard_index}/{args.shard_count}: 0 frames assigned, exiting cleanly.")
+        return
 
     config_path = Path(args.config)
     if config_path.exists():
@@ -137,16 +155,21 @@ def main() -> None:
             page.wait_for_function("() => window.__kitReady === true", timeout=45000)
 
             print(
-                f"Rendering {total_frames} frames at {width}x{height} @ {spec['fps_str']} fps "
-                f"({len(bootstrap_payload['shots'])} shots, {len(captions)} caption cues)..."
+                f"Shard {args.shard_index + 1}/{args.shard_count}: rendering frames {start_idx + 1}..{end_idx} "
+                f"({shard_frames}/{total_frames} frames) at {width}x{height} @ {spec['fps_str']} fps "
+                f"({len(bootstrap_payload['shots'])} shots, {len(captions)} caption cues, fmt={args.format})..."
             )
-            for idx in range(total_frames):
+            for idx in range(start_idx, end_idx):
                 t = idx / fps
                 page.evaluate("(timeSec) => window.__renderAt(timeSec)", t)
-                frame_path = frames_dir / f"frame_{idx + 1:05d}.png"
-                page.screenshot(path=str(frame_path), type="png")
-                if (idx + 1) % max(1, total_frames // 5) == 0 or idx == total_frames - 1:
-                    print(f"  frame {idx + 1}/{total_frames} (t={t:.3f}s)")
+                frame_path = frames_dir / f"frame_{idx + 1:05d}.{args.format}"
+                if args.format == "jpg":
+                    page.screenshot(path=str(frame_path), type="jpeg", quality=95)
+                else:
+                    page.screenshot(path=str(frame_path), type="png")
+                local_done = (idx - start_idx) + 1
+                if local_done % max(1, shard_frames // 5) == 0 or idx == end_idx - 1:
+                    print(f"  shard {args.shard_index + 1}/{args.shard_count} frame {local_done}/{shard_frames} (global #{idx + 1}, t={t:.3f}s)")
 
             browser.close()
     finally:
@@ -161,7 +184,7 @@ def main() -> None:
             print("  CONSOLE:", err)
         raise SystemExit(1)
 
-    print(f"Done: {total_frames} PNG frames written to {frames_dir}")
+    print(f"Done: shard {args.shard_index + 1}/{args.shard_count} wrote {shard_frames} {args.format.upper()} frames to {frames_dir}")
 
 
 if __name__ == "__main__":

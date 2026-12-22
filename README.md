@@ -17,7 +17,9 @@ Template **cloud worker berbasis GitHub Actions** untuk menganalisis video refer
 5. **Audio Layer & Subtitle Animasi** — Opsi mixing (`vo-only`, `ref-audio`, `vo-plus-ref-ducked`, `none`), SFX sub-impact halus pada tiap cut (`enable_sfx`), serta parsing `.vtt` menjadi **animated karaoke captions** safe-zone 9:16 & 16:9.
 6. **VLM & Side-by-Side QA (`scripts/compare_sheet.py`)** — Dukungan otomatis `GEMINI_API_KEY` secret untuk `rea-video --vlm`, plus gambar **`output/compare_sheet.png`** yang membandingkan frame referensi vs frame hasil render di setiap titik tengah shot.
 
-## Catatan GPU & Performa
+## Catatan Paralelisme, GPU & Performa
+- **`remake.yml` berjalan paralel (matrix strategy)**: job `prepare` + `voiceover` jalan bersamaan → lalu frame dibagi rata ke **`shards` worker paralel (`1`–`20`)** dengan cache `pnpm` & Playwright Chromium → lalu `assemble` menggabungkan semua shard menjadi `remake.mp4` + `compare_sheet.png`.
+- Untuk video pendek (≤5 detik), gunakan `shards: 2`–`4`; untuk video 1080p/4K panjang, gunakan `shards: 8`–`20` dan `frame_format: jpg`.
 - Runner gratis `ubuntu-latest` bekerja di CPU (Chromium SwiftShader). Untuk uji cepat gunakan `mode: preview` (atau matikan `enable_postprocessing`).
 - Jika memiliki self-hosted GPU runner, cukup ganti `runs-on: ubuntu-latest` di workflow ke label runner GPU Anda.
 

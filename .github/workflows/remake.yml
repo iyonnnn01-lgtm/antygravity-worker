@@ -16,6 +16,27 @@ on:
         options:
           - preview
           - final
+      shards:
+        description: "Jumlah worker paralel untuk render frame (maks GitHub Free: 20)"
+        required: true
+        type: choice
+        default: "4"
+        options:
+          - "1"
+          - "2"
+          - "4"
+          - "8"
+          - "12"
+          - "16"
+          - "20"
+      frame_format:
+        description: "Format frame sementara (jpg lebih hemat storage untuk video panjang/4K)"
+        required: true
+        type: choice
+        default: "png"
+        options:
+          - png
+          - jpg
       max_duration:
         description: "Batas durasi detik (0 = penuh sesuai referensi)"
         required: false
@@ -30,7 +51,7 @@ on:
         description: "Subjudul pada scene Three.js"
         required: false
         type: string
-        default: "Multi-Shot Three.js r188 Kit"
+        default: "Parallel Multi-Shot Three.js r188 Kit"
       palette:
         description: "Palet warna cadangan Three.js kit"
         required: true
@@ -42,7 +63,7 @@ on:
           - emerald-tech
           - rose-neon
       voice_text:
-        description: "Teks narasi edge-tts (otomatis jadi VO + subtitle animasi)"
+        description: "Teks narasi edge-tts (berjalan paralel dengan prepare)"
         required: false
         type: string
         default: ""
@@ -87,7 +108,7 @@ on:
         type: boolean
         default: false
       shots_override:
-        description: "Path shots.json kustom di repo (opsional, contoh: threejs-kit/shots.custom.json)"
+        description: "Path shots.json kustom di repo (opsional)"
         required: false
         type: string
         default: ""
@@ -100,40 +121,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  remake:
+  prepare:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
+    outputs:
+      shards_json: ${{ steps.compute_shards.outputs.shards_json }}
+      effective_shards: ${{ steps.compute_shards.outputs.effective_shards }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Prepare output directory
-        run: mkdir -p output/frames
-
-      - name: Setup Node.js latest & pnpm
-        uses: actions/setup-node@v4
-        with:
-          node-version: "latest"
-          check-latest: true
-
-      - name: Install pnpm
-        run: npm install -g pnpm
+        run: mkdir -p output
 
       - name: Setup Python 3.12
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Install ffmpeg & Python media deps
+      - name: Install ffmpeg, yt-dlp & Pillow
         run: |
           if ! command -v ffmpeg >/dev/null 2>&1; then
             sudo apt-get update -qq
             sudo apt-get install -y -qq ffmpeg
           fi
-          pip install --no-cache-dir --upgrade yt-dlp edge-tts Pillow
+          pip install --no-cache-dir --upgrade yt-dlp Pillow
 
-      - name: Fetch reference video (or generate sample multi-color reference)
+      - name: Fetch reference video (or generate sample multi-shot reference)
         env:
           REF_URL: ${{ inputs.reference_url }}
         run: |
@@ -149,7 +164,6 @@ jobs:
               rm -f output/reference.*
             fi
           else
-            # Synthetic 2-shot sample reference (1280x720 @ 30fps, 3.6s) with distinct visual cut at 1.8s
             ffmpeg -y -hide_banner -loglevel error \
               -f lavfi -i color=c=0x0ea5e9:s=1280x720:r=30:d=1.8 \
               -f lavfi -i color=c=0xf43f5e:s=1280x720:r=30:d=1.8 \
@@ -204,19 +218,6 @@ jobs:
             $OVERRIDE_ARG \
             -o output/shots.json
 
-      - name: Optional edge-tts voiceover & VTT captions
-        if: inputs.voice_text != ''
-        env:
-          VO_TEXT: ${{ inputs.voice_text }}
-          VO_VOICE: ${{ inputs.voice }}
-        run: |
-          edge-tts \
-            --voice "$VO_VOICE" \
-            --text "$VO_TEXT" \
-            --write-media output/vo.mp3 \
-            --write-subtitles output/vo.vtt
-          ls -lh output/vo.*
-
       - name: Write kit.config.json
         env:
           KIT_TITLE: ${{ inputs.title }}
@@ -238,42 +239,218 @@ jobs:
           }
           with open("output/kit.config.json", "w", encoding="utf-8") as f:
               json.dump(cfg, f, indent=2)
-          print(json.dumps(cfg, indent=2))
           PY
 
-      - name: Install Three.js r188 kit dependencies (including bundled Inter font)
+      - name: Compute parallel shard matrix
+        id: compute_shards
+        env:
+          REQUESTED_SHARDS: ${{ inputs.shards }}
+        run: |
+          python - <<'PY'
+          import json, os
+          spec = json.load(open("output/spec.json", encoding="utf-8"))
+          total = max(1, int(spec["total_frames"]))
+          req = max(1, min(20, int(os.environ.get("REQUESTED_SHARDS", "4"))))
+          eff = min(req, total)
+          shards_json = json.dumps(list(range(eff)))
+          print(f"Total frames: {total} | Requested shards: {req} | Effective shards: {eff}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"shards_json={shards_json}\n")
+              fh.write(f"effective_shards={eff}\n")
+          PY
+
+      - name: Upload prep bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: prep-bundle
+          path: output/
+          retention-days: 1
+
+  voiceover:
+    if: inputs.voice_text != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate edge-tts voiceover & VTT captions
+        env:
+          VO_TEXT: ${{ inputs.voice_text }}
+          VO_VOICE: ${{ inputs.voice }}
+        run: |
+          mkdir -p vo
+          pip install --no-cache-dir --upgrade edge-tts
+          edge-tts \
+            --voice "$VO_VOICE" \
+            --text "$VO_TEXT" \
+            --write-media vo/vo.mp3 \
+            --write-subtitles vo/vo.vtt
+          ls -lh vo/
+
+      - name: Upload voiceover bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: vo-bundle
+          path: vo/
+          retention-days: 1
+
+  render:
+    needs: [prepare, voiceover]
+    if: always() && needs.prepare.result == 'success' && (needs.voiceover.result == 'success' || needs.voiceover.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: true
+      matrix:
+        shard: ${{ fromJson(needs.prepare.outputs.shards_json) }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download prep bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: prep-bundle
+          path: output/
+
+      - name: Download voiceover bundle (if created)
+        if: needs.voiceover.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: vo-bundle
+          path: output/
+
+      - name: Setup Node.js latest & pnpm
+        uses: actions/setup-node@v4
+        with:
+          node-version: "latest"
+          check-latest: true
+
+      - name: Install pnpm & get store path
+        id: pnpm_store
+        run: |
+          npm install -g pnpm
+          echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm_store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('threejs-kit/package.json') }}
+          restore-keys: pnpm-${{ runner.os }}-
+
+      - name: Install Three.js r188 kit dependencies
         working-directory: threejs-kit
         run: pnpm install --no-frozen-lockfile
 
-      - name: Install Playwright Chromium
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Playwright & cache Chromium
+        id: pw_cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-v1
+
+      - name: Install Playwright Python & browser binaries
         run: |
           pip install --no-cache-dir playwright
-          playwright install --with-deps chromium
+          playwright install chromium
+          playwright install-deps chromium
 
-      - name: Render multi-shot Three.js frames matching reference spec & captions
+      - name: Render shard ${{ matrix.shard }}
+        env:
+          SHARD_INDEX: ${{ matrix.shard }}
+          SHARD_COUNT: ${{ needs.prepare.outputs.effective_shards }}
+          FRAME_FORMAT: ${{ inputs.frame_format }}
         run: |
+          mkdir -p output/frames
           python scripts/render_kit.py \
             --spec output/spec.json \
             --shots output/shots.json \
             --vtt output/vo.vtt \
             --kit-dir threejs-kit \
             --config output/kit.config.json \
-            --frames-dir output/frames
+            --frames-dir output/frames \
+            --shard-index "$SHARD_INDEX" \
+            --shard-count "$SHARD_COUNT" \
+            --format "$FRAME_FORMAT"
+
+      - name: Upload shard frames
+        uses: actions/upload-artifact@v4
+        with:
+          name: frames-shard-${{ matrix.shard }}
+          path: output/frames/
+          retention-days: 1
+
+  assemble:
+    needs: [prepare, voiceover, render]
+    if: always() && needs.prepare.result == 'success' && needs.render.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download prep bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: prep-bundle
+          path: output/
+
+      - name: Download voiceover bundle (if created)
+        if: needs.voiceover.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: vo-bundle
+          path: output/
+
+      - name: Download & merge all rendered frame shards
+        uses: actions/download-artifact@v4
+        with:
+          pattern: frames-shard-*
+          merge-multiple: true
+          path: output/frames/
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ffmpeg & Pillow
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+          pip install --no-cache-dir --upgrade Pillow
 
       - name: Finish, color grade, mix audio & encode MP4
         env:
           AUDIO_MODE: ${{ inputs.audio_mode }}
           ENABLE_GRADE: ${{ inputs.enable_grade }}
           ENABLE_SFX: ${{ inputs.enable_sfx }}
+          FRAME_FORMAT: ${{ inputs.frame_format }}
         run: |
           GRADE_FLAG=""
           SFX_FLAG=""
           if [ "$ENABLE_GRADE" = "true" ]; then GRADE_FLAG="--grade"; fi
           if [ "$ENABLE_SFX" = "true" ]; then SFX_FLAG="--enable-sfx"; fi
+          ls output/frames/ | wc -l
           python scripts/finish_grade.py \
             --spec output/spec.json \
             --shots output/shots.json \
             --frames-dir output/frames \
+            --frame-ext "$FRAME_FORMAT" \
             --ref-video output/ref_input.mp4 \
             --vo output/vo.mp3 \
             --audio-mode "$AUDIO_MODE" \
@@ -294,12 +471,12 @@ jobs:
             --spec output/spec.json \
             -o output/compare_sheet.png
 
-      - name: Cleanup raw PNG frames & source video
+      - name: Cleanup raw frames & source video
         run: |
           rm -rf output/frames output/ref_input.mp4
           ls -lh output/
 
-      - name: Upload remake artifact
+      - name: Upload final remake artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:

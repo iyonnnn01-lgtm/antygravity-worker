@@ -69,6 +69,7 @@ def main() -> None:
     parser.add_argument("--spec", default="output/spec.json")
     parser.add_argument("--shots", default="output/shots.json")
     parser.add_argument("--frames-dir", default="output/frames")
+    parser.add_argument("--frame-ext", default="png", choices=["png", "jpg"])
     parser.add_argument("--ref-video", default="output/ref_input.mp4")
     parser.add_argument("--vo", default="output/vo.mp3")
     parser.add_argument("--audio-mode", default="vo-only", choices=["vo-only", "ref-audio", "vo-plus-ref-ducked", "none"])
@@ -85,7 +86,7 @@ def main() -> None:
 
     fps_str = str(spec["fps_str"])
     duration = float(spec["duration"])
-    frames_pattern = str(Path(args.frames_dir) / "frame_%05d.png")
+    frames_pattern = str(Path(args.frames_dir) / f"frame_%05d.{args.frame_ext}")
     vf = build_video_filter(duration, args.grade, args.fade)
 
     vo_path = Path(args.vo)
