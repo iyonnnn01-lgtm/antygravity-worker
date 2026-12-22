@@ -85,30 +85,45 @@ export function buildProceduralPlatypus() {
     g.add(n);
   }
 
-  // Cute visible dark eyes with tiny specular glint + downward-closing eyelids
+  // High-contrast cartoon eyes (white sclera + dark pupil + tiny glint) so open vs closed reads instantly on mobile!
   const lids = [];
-  const eyeGeo = new THREE.SphereGeometry(0.072, 14, 14);
-  const glintGeo = new THREE.SphereGeometry(0.017, 8, 8);
+  const scleraGeo = new THREE.SphereGeometry(0.11, 14, 14);
+  const pupilGeo = new THREE.SphereGeometry(0.068, 12, 12);
+  const glintGeo = new THREE.SphereGeometry(0.022, 8, 8);
   const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const lidGeo = new THREE.SphereGeometry(0.082, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56);
-  const lidMat = new THREE.MeshToonMaterial({ color: fur, gradientMap: grad, side: THREE.DoubleSide });
+  const closedLineMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
 
   for (const side of [-1, 1]) {
     const eye = new THREE.Group();
-    const ball = new THREE.Mesh(eyeGeo, dotMat);
+    const sclera = addInkHull(new THREE.Mesh(scleraGeo, whiteMat), 1.12);
+    const pupil = new THREE.Mesh(pupilGeo, dotMat);
+    pupil.position.set(side * 0.025, 0.005, 0.062);
     const glint = new THREE.Mesh(glintGeo, whiteMat);
-    glint.position.set(side * 0.024, 0.032, 0.058);
-    eye.add(ball, glint);
-    // Position higher & slightly farther out so both dark eyes read clearly in 3/4 view
-    eye.position.set(side * 0.34, 0.72, 1.12);
+    glint.position.set(side * 0.042, 0.032, 0.112);
+    eye.add(sclera, pupil, glint);
+    eye.position.set(side * 0.34, 0.72, 1.11);
     g.add(eye);
 
-    const lid = new THREE.Mesh(lidGeo, lidMat);
-    lid.position.copy(eye.position);
-    // Open: rotated far back (-Math.PI * 0.65); Closed: rotated forward over eye (+0.15)
-    lid.rotation.x = -Math.PI * 0.65;
-    g.add(lid);
-    lids.push(lid);
+    // Closed-eye sleeping arc bar (scales in cleanly when blink=1)
+    const closedArc = new THREE.Mesh(
+      new THREE.TorusGeometry(0.095, 0.022, 8, 16, Math.PI),
+      closedLineMat
+    );
+    closedArc.position.set(side * 0.38, 0.71, 1.16);
+    closedArc.rotation.y = side * 0.55;
+    closedArc.rotation.z = Math.PI; // curved smile/sleeping lid
+    closedArc.visible = false;
+    g.add(closedArc);
+
+    lids.push({ eye, closedArc });
+  }
+
+  // Slight helper for crisp ink hull on sclera
+  function addInkHull(m, s) {
+    const h = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ color: 0x111827, side: THREE.BackSide }));
+    h.scale.setScalar(s);
+    m.add(h);
+    return m;
   }
 
   // Signature wide flat beaver paddle tail
@@ -140,9 +155,11 @@ export function buildProceduralPlatypus() {
     g.add(web);
   }
 
-  // True 3/4 side profile so bill, body, webbed feet AND wide beaver tail all read clearly!
-  g.rotation.y = 1.08;
+  // Natural diagonal 3/4 profile (head toward camera-right, beaver tail visible back-left!)
+  g.rotation.y = 0.78;
   g.userData.lids = lids;
   g.userData.tail = tail;
+  g.userData.head = head;
+  g.userData.bill = bill;
   return g;
 }

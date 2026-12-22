@@ -79,24 +79,28 @@
         font-variant-numeric: tabular-nums;
       }
 
-      /* Yellow comic callout label ("Burrow", "Next day", "Blind?") */
+      /* Chunky stacked yellow comic callout ("DON'T\nINTERRUPT!", "DRONE?", "$60?!") with spring pop-in */
       .callout {
         position: fixed;
-        top: 22%;
+        top: 15%;
         left: 50%;
         transform: translateX(-50%) rotate(-4deg);
-        font-size: clamp(28px, 6.2vmin, 76px);
+        transform-origin: center center;
+        text-align: center;
+        text-transform: uppercase;
+        font-size: clamp(40px, 8.6vmin, 98px);
         font-weight: 800;
+        line-height: 0.94;
         letter-spacing: -0.02em;
         color: #facc15;
-        -webkit-text-stroke: 4px #111827;
+        -webkit-text-stroke: 8px #111827;
         paint-order: stroke fill;
         text-shadow:
-          0 5px 0 #111827,
-          0 8px 18px rgba(0, 0, 0, 0.28);
+          0 7px 0 #111827,
+          0 12px 24px rgba(0, 0, 0, 0.34);
         pointer-events: none;
         display: none;
-        white-space: nowrap;
+        white-space: pre-line;
       }
 
       /* Default dark-pill captions */
@@ -123,26 +127,26 @@
         bottom: clamp(96px, 22vh, 260px);
       }
 
-      /* Signature codebruh caption style: 1-2 bold white words, thick black ink outline, NO pill box, ~69% height */
+      /* Signature codebruh caption style: larger chunky 1-2 bold white words, thick black ink outline, ~72% height */
       .captions.codebruh {
         bottom: auto;
-        top: 69%;
+        top: 72%;
         transform: translate(-50%, -50%);
         background: none;
         border: none;
         padding: 0;
         max-width: 92%;
         white-space: nowrap;
-        font-size: clamp(26px, 5.1vmin, 66px);
+        font-size: clamp(34px, 6.8vmin, 88px);
         font-weight: 800;
-        line-height: 1.05;
+        line-height: 1.02;
         letter-spacing: -0.02em;
         color: #ffffff;
-        -webkit-text-stroke: 4px #111827;
+        -webkit-text-stroke: 7px #111827;
         paint-order: stroke fill;
         text-shadow:
-          0 3px 0 #111827,
-          0 5px 12px rgba(0, 0, 0, 0.25);
+          0 5px 0 #111827,
+          0 8px 16px rgba(0, 0, 0, 0.3);
       }
       .captions .word {
         display: inline-block;

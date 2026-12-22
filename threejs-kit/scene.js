@@ -157,7 +157,7 @@ if (isToon) {
   scene.add(grid);
 }
 
-const baseFov = isPortrait ? 60 : 44;
+const baseFov = isPortrait ? 40 : 38;
 const camera = new THREE.PerspectiveCamera(baseFov, spec.width / spec.height, 0.1, 160);
 
 // Lighting
@@ -348,14 +348,15 @@ function updateCaptions(timeSec, accentHex) {
     wordIdx = Math.min(active.words.length - 1, Math.floor(((timeSec - active.start) / cueDur) * active.words.length));
   }
 
-  // codebruh style: show 1–2 punchy words at a time with thick black ink outline
+  // codebruh style: show 1–2 punchy words at a time, strip trailing commas/periods
   if (captionStyle === "codebruh") {
     const chunkSize = 2;
     const chunkStart = Math.floor(wordIdx / chunkSize) * chunkSize;
     const chunk = active.words.slice(chunkStart, chunkStart + chunkSize);
     captionsEl.innerHTML = chunk
       .map((entry) => {
-        const wordText = hasTimedWords ? String(entry.word || "") : String(entry);
+        const raw = hasTimedWords ? String(entry.word || "") : String(entry);
+        const wordText = raw.replace(/[.,;:]+$/g, "");
         return `<span class="word">${wordText.replace(/</g, "&lt;")}</span>`;
       })
       .join(" ");
@@ -401,10 +402,20 @@ window.__renderAt = function (timeSec) {
   contactShadow.scale.setScalar(isPlatypus ? 1.15 : 1.0 - Math.sin(timeSec * 1.4) * 0.05);
 
   if (isPlatypus && platypusGroup.userData.lids) {
-    // Natural blink/close-eyes motion matching "if your platypus closes her eyes"
-    const blink = Math.max(0, Math.min(1, (timeSec - 0.85) / 0.5));
-    for (const lid of platypusGroup.userData.lids) {
-      lid.rotation.x = -Math.PI * 0.65 + blink * (Math.PI * 0.65 + 0.12);
+    // High-contrast eye-state swap (open white sclera+pupil -> sleeping closed arc) + gentle head dip
+    const closed = timeSec >= 1.15;
+    for (const pair of platypusGroup.userData.lids) {
+      if (pair.eye && pair.closedArc) {
+        pair.eye.visible = !closed;
+        pair.closedArc.visible = closed;
+      }
+    }
+    if (platypusGroup.userData.head) {
+      const nod = closed ? Math.min(1, (timeSec - 1.15) / 0.25) : 0;
+      platypusGroup.userData.head.position.y = 0.56 - nod * 0.08;
+      if (platypusGroup.userData.bill) {
+        platypusGroup.userData.bill.position.y = 0.44 - nod * 0.07;
+      }
     }
     if (platypusGroup.userData.tail) {
       platypusGroup.userData.tail.rotation.y = Math.sin(timeSec * 2.2) * 0.08;
@@ -451,19 +462,29 @@ window.__renderAt = function (timeSec) {
     camera.rotateZ(camState.rollRad);
   }
 
-  // Yellow comic callout label per shot (supports static shot.callout OR timed shot.calloutAt / shot.callouts[])
+  // Chunky stacked yellow comic callout with crisp spring pop-in overshoot (180ms)
   let calloutText = "";
+  let calloutAge = 0;
   if (Array.isArray(shot.callouts) && shot.callouts.length > 0) {
     const activeCallout = [...shot.callouts]
       .sort((a, b) => Number(a.at || 0) - Number(b.at || 0))
       .filter((c) => localT >= Number(c.at || 0) && (c.until == null || localT <= Number(c.until)))
       .pop();
-    calloutText = activeCallout ? String(activeCallout.text || "") : "";
-  } else if (shot.callout) {
-    calloutText = localT >= Number(shot.calloutAt || 0) ? String(shot.callout) : "";
+    if (activeCallout) {
+      calloutText = String(activeCallout.text || "");
+      calloutAge = Math.max(0, localT - Number(activeCallout.at || 0));
+    }
+  } else if (shot.callout && localT >= Number(shot.calloutAt || 0)) {
+    calloutText = String(shot.callout);
+    calloutAge = Math.max(0, localT - Number(shot.calloutAt || 0));
   }
   if (calloutText) {
+    // Overshoot spring curve: 0 -> 1.18 -> 1.0 in ~0.22s
+    const sp = Math.min(1, calloutAge / 0.22);
+    const scalePop =
+      sp < 0.6 ? (sp / 0.6) * 1.18 : 1.18 - ((sp - 0.6) / 0.4) * 0.18;
     calloutEl.textContent = calloutText;
+    calloutEl.style.transform = `translateX(-50%) rotate(-4deg) scale(${scalePop.toFixed(3)})`;
     calloutEl.style.display = "block";
   } else {
     calloutEl.style.display = "none";
