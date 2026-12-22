@@ -43,8 +43,8 @@ function shiftHex(hex, d) {
  * Wood plank texture (cedar/oak fence slats, workbench tabletops, indoor floors).
  */
 export function createWoodPlankTexture({
-  base = "#b89068",
-  seam = "#4a3829",
+  base = "#caa074",
+  seam = "#5a4230",
   planks = 4,
   vertical = false,
   repeatX = 1,
@@ -116,8 +116,8 @@ export function createWoodPlankTexture({
  * Interlocking running-bond patio stone pavers.
  */
 export function createPaverTexture({
-  colors = ["#b5a28c", "#a9967f", "#c0ae97", "#9f8c76"],
-  mortar = "#6e5f50",
+  colors = ["#d2c2ac", "#c6b59d", "#dacab5", "#bba890"],
+  mortar = "#7c6b58",
   rows = 6,
   cols = 4,
   repeatX = 2,
@@ -440,4 +440,128 @@ export function createContactShadowDecal({ radiusX = 0.85, radiusZ = 0.65, opaci
   mesh.position.y = y;
   mesh.name = "__contact_shadow";
   return mesh;
+}
+
+/**
+ * codebruh-style plaid flannel CanvasTexture for human shirts.
+ */
+export function createPlaidFlannelTexture({
+  base = "#b84a32",
+  band = "rgba(58,31,26,0.44)",
+  stripe = "rgba(24,14,12,0.52)",
+  accent = "rgba(235,200,170,0.22)",
+  repeatX = 2,
+  repeatY = 2,
+} = {}) {
+  const size = 256;
+  const cv = document.createElement("canvas");
+  cv.width = size;
+  cv.height = size;
+  const ctx = cv.getContext("2d");
+
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, size, size);
+
+  const step = 64;
+  for (let p = 0; p < size; p += step) {
+    ctx.fillStyle = band;
+    ctx.fillRect(p, 0, 22, size);
+    ctx.fillRect(0, p, size, 22);
+
+    ctx.fillStyle = stripe;
+    ctx.fillRect(p + 36, 0, 4, size);
+    ctx.fillRect(0, p + 36, size, 4);
+
+    ctx.fillStyle = accent;
+    ctx.fillRect(p + 48, 0, 2, size);
+    ctx.fillRect(0, p + 48, size, 2);
+  }
+  return finalizeTexture(cv, { repeatX, repeatY });
+}
+
+/**
+ * Seamless texture-driven Tiger coat (tangerine #e87d1e, charcoal stripes #1c1b1a, cream belly #f2efe9).
+ * Eliminates z-fighting torus collar rings completely!
+ */
+export function createTigerCoatTexture({
+  coat = "#e87d1e",
+  stripe = "#1c1b1a",
+  belly = "#f2efe9",
+  includeBelly = true,
+  seed = 777,
+} = {}) {
+  const size = 512;
+  const cv = document.createElement("canvas");
+  cv.width = size;
+  cv.height = size;
+  const ctx = cv.getContext("2d");
+  const rng = seeded(seed);
+
+  ctx.fillStyle = coat;
+  ctx.fillRect(0, 0, size, size);
+
+  // Cream-white underbelly band along lower UV region
+  if (includeBelly) {
+    ctx.fillStyle = belly;
+    ctx.fillRect(0, size * 0.72, size, size * 0.28);
+    // Soft organic fur edge transition
+    for (let x = 0; x < size; x += 18) {
+      ctx.beginPath();
+      ctx.arc(x, size * 0.72, 12 + rng() * 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Organic tapered vertical tiger stripes descending from dorsal spine (top)
+  ctx.fillStyle = stripe;
+  const stripeCount = 9;
+  for (let i = 0; i < stripeCount; i++) {
+    const cx = (i + 0.5) * (size / stripeCount) + (rng() - 0.5) * 14;
+    const w = 13 + rng() * 10;
+    const h = size * (includeBelly ? 0.54 + rng() * 0.16 : 0.72 + rng() * 0.2);
+
+    ctx.beginPath();
+    ctx.moveTo(cx - w * 0.5, 0);
+    ctx.quadraticCurveTo(cx + (rng() - 0.5) * 20, h * 0.48, cx + (rng() - 0.5) * 8, h);
+    ctx.quadraticCurveTo(cx + (rng() - 0.5) * 18, h * 0.48, cx + w * 0.5, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Occasional forked secondary branch (authentic tiger coat look)
+    if (i % 2 === 0) {
+      const fx = cx + (rng() > 0.5 ? 1 : -1) * (16 + rng() * 10);
+      const fy = size * (0.16 + rng() * 0.18);
+      ctx.beginPath();
+      ctx.moveTo(cx, fy);
+      ctx.quadraticCurveTo(fx, fy + 45, fx + (rng() - 0.5) * 8, fy + 95);
+      ctx.quadraticCurveTo(cx + (fx - cx) * 0.4, fy + 48, cx, fy + 16);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  return finalizeTexture(cv, { repeatX: 1, repeatY: 1 });
+}
+
+/**
+ * Tiger tail ringed texture (8 bold charcoal rings ending in solid black tip).
+ */
+export function createTigerTailTexture({ coat = "#e87d1e", stripe = "#1c1b1a" } = {}) {
+  const size = 256;
+  const cv = document.createElement("canvas");
+  cv.width = size;
+  cv.height = size;
+  const ctx = cv.getContext("2d");
+
+  ctx.fillStyle = coat;
+  ctx.fillRect(0, 0, size, size);
+
+  ctx.fillStyle = stripe;
+  const bands = 8;
+  for (let i = 0; i < bands; i++) {
+    const x = (i + 0.35) * (size / (bands + 1));
+    ctx.fillRect(x, 0, 12, size);
+  }
+  // Solid black tail tip (right edge of UV U axis)
+  ctx.fillRect(size * 0.87, 0, size * 0.13, size);
+  return finalizeTexture(cv, { repeatX: 1, repeatY: 1, wrap: THREE.ClampToEdgeWrapping });
 }

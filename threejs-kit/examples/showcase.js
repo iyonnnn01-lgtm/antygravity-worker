@@ -47,12 +47,12 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const camera = new THREE.PerspectiveCamera(40, spec.width / spec.height, 0.1, 160);
 
-function makeWarmScene(skyHex, shadowSpan = 7.5) {
+function makeWarmScene(skyHex, shadowSpan = 7.5, hemiIntensity = 1.26) {
   const s = new THREE.Scene();
   s.background = new THREE.Color(skyHex);
-  s.add(new THREE.HemisphereLight(0xdceeff, 0x8d7b5e, 0.96));
+  s.add(new THREE.HemisphereLight(0xeef6ff, 0xa89274, hemiIntensity));
 
-  const sun = new THREE.DirectionalLight(0xfff1d6, 2.05);
+  const sun = new THREE.DirectionalLight(0xfff5e0, 2.05);
   sun.position.set(6.5, 11.5, 7.5);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -117,6 +117,7 @@ patio.position.set(0, patioTopY - 0.07, 1.0);
 scene1.add(patio);
 
 const human = createHumanRig({ variant: "adult", outfit: "flannel" });
+human.scale.setScalar(1.22);
 human.position.set(-1.35, 0, -0.35);
 human.rotation.y = 0.45;
 alignToY(human, patioTopY);
@@ -315,7 +316,7 @@ scene3.add(atmShadow);
 
 const atmCutaway = createCutawayController(atm, { xrayParts: ["atm_shell"] });
 
-const alien = createAlienRig({ scale: 0.92 });
+const alien = createAlienRig({ scale: 1.08 });
 alien.position.set(1.55, 0, 0.35);
 alien.rotation.y = -0.68;
 alignToY(alien, st3.groundY);
@@ -326,8 +327,8 @@ alienShadow.position.set(alien.position.x, st3.groundY + 0.012, alien.position.z
 scene3.add(alienShadow);
 
 // Soft Fresnel X-Ray scan beam extending well above top frustum, aimed at the ATM cutaway!
-const beam = createBeamCone({ topRadius: 0.55, bottomRadius: 1.85, height: 11.0, color: 0x7fd4e8, rings: 3, opacity: 0.3 });
-beam.position.set(atm.position.x + 0.42, st3.groundY + 11.0, atm.position.z);
+const beam = createBeamCone({ topRadius: 0.52, bottomRadius: 1.85, height: 14.5, color: 0x7fd4e8, rings: 3, opacity: 0.3 });
+beam.position.set(atm.position.x + 0.42, st3.groundY + 14.5, atm.position.z);
 scene3.add(beam);
 
 // Sparks strictly constrained inside the ATM cutaway box
@@ -407,14 +408,14 @@ window.__renderAt = function (timeSec) {
     const camState = evaluateCameraRig(
       {
         keyframes: [
-          { t: 0.0, pos: [2.6, 8.2, 11.2], lookAt: [0, st2.groundY + 0.7, -0.45], fov: 40, ease: "linear" },
-          { t: 0.9, pos: [3.1, 4.6, 11.8], lookAt: [0, st2.groundY + 0.72, -0.35], fov: 40, ease: "in-out-quint" },
-          { t: 2.0, pos: [2.2, 4.9, 10.6], lookAt: [0, st2.groundY + 0.76, -0.35], fov: 39, ease: "smooth" },
+          { t: 0.0, pos: [2.8, 8.8, 12.6], lookAt: [0, st2.groundY + 0.7, -0.45], fov: 40, ease: "linear" },
+          { t: 0.9, pos: [3.2, 4.9, 13.1], lookAt: [0, st2.groundY + 0.72, -0.35], fov: 40, ease: "in-out-quint" },
+          { t: 2.0, pos: [2.4, 5.2, 12.0], lookAt: [0, st2.groundY + 0.76, -0.35], fov: 39, ease: "smooth" },
         ],
       },
       lt,
       2.0,
-      { dist: 11, centerY: 0, baseFov: 40 }
+      { dist: 12.5, centerY: 0, baseFov: 40 }
     );
     applyCam(camState);
     popCallout("OPPOSITE\nTORQUE!", lt);

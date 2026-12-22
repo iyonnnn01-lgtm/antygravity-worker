@@ -62,6 +62,18 @@ Read the relevant `SKILL.md` before executing each phase:
    python scripts/finish_grade.py --spec output/spec.json --shots output/shots.json --frames-dir output/frames --ref-video input.mp3 --audio-mode ref-audio --grade --enable-sfx -o output/final.mp4
    ```
 
+## Reusable Kit Modules (`threejs-kit/`)
+- `examples/showcase.html` & `examples/showcase.js` — **3-beat reference blueprint** (`backyard` + human + tiger → `workbench_pegboard` + drone + torque arrows → `urban_street` + X-Ray ATM + alien + Fresnel beam). Pass `--entry examples/showcase.html` to `scripts/render_kit.py` or `kit_entry` in `remake.yml`.
+- `shaders/procedural-textures.js` — Deterministic `CanvasTexture` generators (wood planks, stone pavers, dappled grass, pegboard, cutting-mat grid, brick, concrete slabs, plaid flannel, seamless tiger coat & ringed tail, prop blur disc, soft contact shadow decals).
+- `shaders/toon-outline.js` — Warm umber ink outline & 2/3-band cel-shading (`createToonMaterial`, `addInkOutline`, `applyCodebruhStyle`).
+- `rigs/human-rig.js` — Canon `5'9"` (`1:6.9`) stylized human (egg head, wedge nose, dot eyes without sclera/brows, side-part hair or cap, plaid flannel collar/cuffs, 5-finger hands, slim denim legs & sneakers).
+- `rigs/alien-rig.js` — Inverted-pear lime-green Grey alien (glossy black almond eyes with specular catchlight, wasp waist, 4-digit spindly hands with olive fingernails, paddle feet).
+- `rigs/animal-rig.js` — `tiger` (athletic lofted torso, texture-driven stripes & 8-ring curved tail, cream cheek ruffs, digitigrade hind legs), `cat`, `kitten`, `dog`, `platypus`.
+- `rigs/mechanical-cutaway.js` — Cached X-Ray ghost shell & exploded-view controller.
+- `stages/stage-factory.js` & `stages/palettes.json` — 8 textured sunlit `codebruh` stage archetypes.
+- `vfx/arrows-and-cones.js` — Curved torque arrows, force arrows, and soft Fresnel scan beam cone (`createBeamCone`).
+- `vfx/toon-particles.js` & `overlays/explainer-hud.js` — Deterministic particles, badges & analog gauges.
+
 ## GitHub Actions Cloud Workflows (`.github/workflows/`)
 - `mp3-to-video.yml` — End-to-end parallel MP3 → Whisper → Three.js render → MP4 using user's original MP3.
 - `remake.yml` — Reference video → `probe_spec.py` → parallel Three.js render → `compare_sheet.png`.

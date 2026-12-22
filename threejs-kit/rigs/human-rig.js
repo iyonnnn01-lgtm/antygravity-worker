@@ -1,135 +1,330 @@
 import * as THREE from "three";
 import { createToonMaterial, addInkOutline } from "../shaders/toon-outline.js";
+import { createPlaidFlannelTexture } from "../shaders/procedural-textures.js";
 
 /**
- * Modular cel-shaded human rig covering all adult & baby archetypes across the 15 reference Shorts.
- * Arms & legs are mounted on embedded shoulder/hip pivot groups with cap spheres so limbs never float!
+ * codebruh-accurate semi-realistic cartoon human rig (canonized 5'9" = 1.75 units, 1:6.9 head-to-body ratio).
+ * Features:
+ * - Sculpted oval egg head (LatheGeometry) with tapered chin, wedge nose & side ears
+ * - Signature tiny solid black dot eyes (ZERO white sclera, NO eyebrows) + minimal mouth dash
+ * - Swept side-part male hair with front quiff (optional baseball cap for guard/hat outfits)
+ * - Slim tapered anatomical torso (NOT a chunky capsule!), pointed collar flaps & cuffs
+ * - Authentic plaid flannel CanvasTexture for outfit='flannel'
+ * - Articulated upper/lower arms with elbows + 5-fingered hands (palm + 4 fingers + thumb)
+ * - Slim fitted denim legs + low-top sneakers with crisp white rubber soles
  * Outfits: 'tee', 'flannel', 'hoodie', 'prisoner', 'vet', 'guard', 'robber'.
  */
 
+const INK = 0x1a1918;
+
 const OUTFIT_COLORS = {
-  tee:      { shirt: 0x4579b8, pants: 0x445364, hat: null },
-  flannel:  { shirt: 0xc25447, pants: 0x435161, hat: 0xa45430 },
-  hoodie:   { shirt: 0xd9863d, pants: 0x404c5a, hat: null },
-  prisoner: { shirt: 0xdcded8, pants: 0x333b44, hat: null },
-  vet:      { shirt: 0x3c987b, pants: 0x2f6b64, hat: null },
-  guard:    { shirt: 0x304978, pants: 0x2f3a48, hat: 0x273552 },
-  robber:   { shirt: 0x454f5b, pants: 0x303740, hat: 0x232830 },
+  tee:      { shirt: 0xd9452b, pants: 0x355485, shoe: 0xeaecef, sole: 0x35383e, hat: null, plaid: false },
+  flannel:  { shirt: 0xb84a32, pants: 0x355485, shoe: 0xc75933, sole: 0xeaecef, hat: null, plaid: true },
+  hoodie:   { shirt: 0xd99b26, pants: 0x3b414d, shoe: 0xeaecef, sole: 0x35383e, hat: null, plaid: false },
+  prisoner: { shirt: 0xe8eaef, pants: 0x3b414d, shoe: 0x35383e, sole: 0x232529, hat: null, plaid: false },
+  vet:      { shirt: 0x24939e, pants: 0x2f6b64, shoe: 0xeaecef, sole: 0x35383e, hat: null, plaid: false },
+  guard:    { shirt: 0x2f6bc7, pants: 0x24344d, shoe: 0x232529, sole: 0x18191c, hat: 0x24467a, plaid: false },
+  robber:   { shirt: 0x3b414d, pants: 0x232529, shoe: 0x232529, sole: 0x18191c, hat: 0x4c6b52, plaid: false },
 };
 
-function part(geo, color, thickness = 0.032) {
-  const m = new THREE.Mesh(geo, createToonMaterial({ color, bands: 3 }));
-  return addInkOutline(m, { hull: true, thickness, castShadow: true });
+function part(geo, color, { thickness = 0.036, map = null, bands = 2, castShadow = true } = {}) {
+  const m = new THREE.Mesh(
+    geo,
+    createToonMaterial({ color: map ? 0xffffff : color, map, bands })
+  );
+  return addInkOutline(m, { hull: true, thickness, color: INK, castShadow });
+}
+
+function makeHeadGeometry() {
+  // Oval egg profile (height ~0.25, centered around y=0)
+  const pts = [
+    new THREE.Vector2(0.0, -0.125),
+    new THREE.Vector2(0.044, -0.118),
+    new THREE.Vector2(0.072, -0.092),
+    new THREE.Vector2(0.088, -0.048),
+    new THREE.Vector2(0.096, 0.008),
+    new THREE.Vector2(0.099, 0.056),
+    new THREE.Vector2(0.088, 0.096),
+    new THREE.Vector2(0.058, 0.12),
+    new THREE.Vector2(0.0, 0.128),
+  ];
+  const geo = new THREE.LatheGeometry(pts, 24);
+  geo.scale(0.95, 1.0, 1.02);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function makeTorsoGeometry() {
+  // Slim tapered anatomical torso (y: -0.265 to +0.265, total height = 0.53)
+  const pts = [
+    new THREE.Vector2(0.0, -0.265),
+    new THREE.Vector2(0.138, -0.262), // pelvis base
+    new THREE.Vector2(0.145, -0.19),  // hip
+    new THREE.Vector2(0.128, -0.05),  // tapered waist
+    new THREE.Vector2(0.156, 0.11),   // ribcage / chest
+    new THREE.Vector2(0.172, 0.215),  // shoulders
+    new THREE.Vector2(0.095, 0.262),  // collar slope
+    new THREE.Vector2(0.0, 0.265),
+  ];
+  const geo = new THREE.LatheGeometry(pts, 22);
+  geo.scale(1.06, 1.0, 0.62);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function makeShoe(shoeColor, soleColor) {
+  const g = new THREE.Group();
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.042, 0.0);
+  shape.lineTo(0.115, 0.0);
+  shape.quadraticCurveTo(0.145, 0.008, 0.138, 0.036);
+  shape.quadraticCurveTo(0.09, 0.052, 0.038, 0.068);
+  shape.lineTo(-0.042, 0.064);
+  shape.closePath();
+
+  const upperGeo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.068,
+    bevelEnabled: true,
+    bevelThickness: 0.008,
+    bevelSize: 0.006,
+    bevelSegments: 2,
+  });
+  upperGeo.translate(0, 0, -0.034);
+  upperGeo.rotateY(-Math.PI / 2); // Toe points +Z!
+  const upper = part(upperGeo, shoeColor, { thickness: 0.045 });
+  g.add(upper);
+
+  const sole = part(new THREE.BoxGeometry(0.088, 0.018, 0.195), soleColor, { thickness: 0.035 });
+  sole.position.set(0, -0.004, 0.048);
+  g.add(sole);
+  return g;
+}
+
+function makeArticulatedHand(skinTone) {
+  const hand = new THREE.Group();
+  const palm = part(new THREE.BoxGeometry(0.056, 0.062, 0.02), skinTone, { thickness: 0.06 });
+  palm.position.set(0, -0.031, 0);
+  hand.add(palm);
+
+  // 4 slender fingers
+  const fingerLens = [0.036, 0.043, 0.04, 0.03];
+  for (let i = 0; i < 4; i++) {
+    const f = part(new THREE.CapsuleGeometry(0.0065, fingerLens[i], 3, 6), skinTone, { thickness: 0.08, castShadow: false });
+    f.position.set(-0.02 + i * 0.0135, -0.062 - fingerLens[i] * 0.46, 0);
+    hand.add(f);
+  }
+  // Opposable thumb
+  const thumb = part(new THREE.CapsuleGeometry(0.0072, 0.028, 3, 6), skinTone, { thickness: 0.08, castShadow: false });
+  thumb.position.set(0.033, -0.032, 0.01);
+  thumb.rotation.z = -0.62;
+  hand.add(thumb);
+  return hand;
+}
+
+function makeFlannelCollars(shirtMap) {
+  const g = new THREE.Group();
+  for (const side of [-1, 1]) {
+    const flapShape = new THREE.Shape();
+    flapShape.moveTo(0, 0);
+    flapShape.lineTo(0.058, 0.018);
+    flapShape.lineTo(0.036, -0.048);
+    flapShape.closePath();
+    const fGeo = new THREE.ExtrudeGeometry(flapShape, { depth: 0.01, bevelEnabled: false });
+    const flap = part(fGeo, 0xffffff, { map: shirtMap, thickness: 0.05, castShadow: false });
+    flap.position.set(side * 0.008, 0.25, 0.062);
+    flap.rotation.y = side === -1 ? Math.PI : 0;
+    flap.rotation.z = side * -0.14;
+    g.add(flap);
+  }
+  // Center shirt placket + tiny dark buttons
+  const placket = part(new THREE.BoxGeometry(0.026, 0.46, 0.014), 0x8f3422, { thickness: 0.04, castShadow: false });
+  placket.position.set(0, 0.01, 0.104);
+  g.add(placket);
+  const btnMat = new THREE.MeshBasicMaterial({ color: INK });
+  for (let i = 0; i < 4; i++) {
+    const btn = new THREE.Mesh(new THREE.CircleGeometry(0.006, 8), btnMat);
+    btn.position.set(0, 0.15 - i * 0.095, 0.112);
+    g.add(btn);
+  }
+  return g;
 }
 
 export function createHumanRig({
   variant = "adult",
-  outfit = "tee",
+  outfit = "flannel",
   shirtColor = null,
   pantsColor = null,
-  skinTone = 0xe9bfa0,
-  hairColor = 0x563b2a,
+  skinTone = 0xe5ba96,
+  hairColor = 0x6b442d,
+  hasCap = false,
 } = {}) {
-  const cfg = OUTFIT_COLORS[outfit] || OUTFIT_COLORS.tee;
+  const cfg = OUTFIT_COLORS[outfit] || OUTFIT_COLORS.flannel;
   const sCol = shirtColor ?? cfg.shirt;
   const pCol = pantsColor ?? cfg.pants;
   const isBaby = variant === "baby";
+  const shirtMap = cfg.plaid ? createPlaidFlannelTexture({ base: "#b84a32" }) : null;
 
   const root = new THREE.Group();
-  const bodyScale = isBaby ? 0.56 : 1.0;
 
-  const torsoR = isBaby ? 0.32 : 0.27;
-  const torsoLen = isBaby ? 0.32 : 0.66;
-  const torsoY = isBaby ? 0.54 : 1.18;
+  // Pelvis / waist block connecting torso smoothly into trousers
+  const pelvis = part(new THREE.CylinderGeometry(0.142, 0.138, 0.11, 18), pCol, { thickness: 0.028 });
+  pelvis.scale.set(1.06, 1.0, 0.64);
+  pelvis.position.y = 0.895;
+  root.add(pelvis);
 
-  // Torso
-  const torso = part(new THREE.CapsuleGeometry(torsoR, torsoLen, 6, 14), sCol, 0.028);
-  torso.position.y = torsoY;
-  root.add(torso);
+  // Slim tapered anatomical torso (y: 0.90 → 1.43)
+  const torsoGroup = new THREE.Group();
+  torsoGroup.position.y = 1.165;
+  const torso = part(makeTorsoGeometry(), sCol, { map: shirtMap, thickness: 0.024 });
+  torsoGroup.add(torso);
 
-  // Subtle belt / hem transition
-  const belt = part(new THREE.CylinderGeometry(torsoR * 1.01, torsoR * 1.01, 0.1, 14), pCol, 0.026);
-  belt.position.y = torsoY - torsoLen * 0.45;
-  root.add(belt);
+  if (cfg.plaid) {
+    torsoGroup.add(makeFlannelCollars(shirtMap));
+  } else {
+    const collar = part(new THREE.TorusGeometry(0.068, 0.011, 8, 20), sCol, { thickness: 0.04, castShadow: false });
+    collar.rotation.x = Math.PI / 2;
+    collar.position.set(0, 0.252, 0.01);
+    torsoGroup.add(collar);
+  }
+  root.add(torsoGroup);
 
-  // Head + neck bridge
-  const neck = part(new THREE.CylinderGeometry(0.085, 0.095, 0.14, 10), skinTone, 0.028);
-  neck.position.y = isBaby ? 0.84 : 1.66;
+  // Slender neck
+  const neck = part(new THREE.CylinderGeometry(0.042, 0.05, 0.095, 12), skinTone, { thickness: 0.04 });
+  neck.position.y = 1.465;
   root.add(neck);
 
-  const headR = isBaby ? 0.29 : 0.25;
-  const head = part(new THREE.SphereGeometry(headR, 20, 16), skinTone, 0.028);
-  head.position.y = isBaby ? 1.02 : 1.88;
-  root.add(head);
+  // Head (y: 1.50 → 1.75)
+  const headGroup = new THREE.Group();
+  headGroup.position.y = 1.615;
+  const head = part(makeHeadGeometry(), skinTone, { thickness: 0.026 });
+  headGroup.add(head);
 
-  // Hair cap / hat
-  const hair = part(new THREE.SphereGeometry(headR * 1.05, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), cfg.hat ?? hairColor, 0.026);
-  hair.position.y = head.position.y + 0.03;
-  root.add(hair);
+  // Subtle sculpted wedge nose
+  const nose = part(new THREE.ConeGeometry(0.014, 0.036, 4), skinTone, { thickness: 0.05, castShadow: false });
+  nose.rotation.x = Math.PI * 0.42;
+  nose.position.set(0, -0.008, 0.106);
+  headGroup.add(nose);
 
-  // Simple expressive eyes
-  const eyeGeo = new THREE.SphereGeometry(0.03, 8, 8);
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x2a221c });
+  // C-shaped side ears
   for (const side of [-1, 1]) {
-    const e = new THREE.Mesh(eyeGeo, eyeMat);
-    e.position.set(side * 0.088, head.position.y + 0.02, headR * 0.9);
-    root.add(e);
+    const ear = part(new THREE.SphereGeometry(0.021, 8, 8), skinTone, { thickness: 0.05, castShadow: false });
+    ear.scale.set(0.45, 1.15, 0.72);
+    ear.position.set(side * 0.092, -0.006, 0.0);
+    headGroup.add(ear);
   }
-  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.022, 0.02), eyeMat);
-  mouth.position.set(0, head.position.y - 0.075, headR * 0.93);
-  root.add(mouth);
 
-  // Welded Shoulder Pivot Arms (embedded inside torso radius so arms NEVER detach!)
+  // Signature codebruh tiny SOLID BLACK DOT eyes (NO white sclera, NO eyebrows!)
+  const dotMat = new THREE.MeshBasicMaterial({ color: INK });
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.009, 8, 8), dotMat);
+    eye.scale.set(0.9, 1.0, 0.5);
+    eye.position.set(side * 0.033, 0.018, 0.096);
+    headGroup.add(eye);
+  }
+  // Minimal neutral ink mouth dash
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.0055, 0.005), dotMat);
+  mouth.position.set(0, -0.054, 0.088);
+  headGroup.add(mouth);
+
+  // Hair cap with swept side-part quiff OR baseball cap
+  const showCap = hasCap || cfg.hat !== null;
+  if (showCap) {
+    const capCol = cfg.hat ?? 0xcc3e2b;
+    const dome = part(new THREE.SphereGeometry(0.104, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), capCol, { thickness: 0.028 });
+    dome.scale.set(0.98, 1.02, 1.05);
+    dome.position.set(0, 0.028, 0.0);
+    const visor = part(new THREE.BoxGeometry(0.142, 0.014, 0.105), capCol, { thickness: 0.035 });
+    visor.position.set(0, 0.042, 0.11);
+    visor.rotation.x = 0.12;
+    headGroup.add(dome, visor);
+  } else {
+    const hair = part(new THREE.SphereGeometry(0.103, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), hairColor, { thickness: 0.028 });
+    hair.scale.set(0.98, 1.04, 1.05);
+    hair.position.set(0, 0.028, -0.008);
+    // Modest front swept side-part tuft
+    const quiff = part(new THREE.SphereGeometry(0.046, 12, 10), hairColor, { thickness: 0.04, castShadow: false });
+    quiff.scale.set(1.45, 0.62, 0.92);
+    quiff.position.set(-0.022, 0.095, 0.068);
+    quiff.rotation.z = -0.22;
+    headGroup.add(hair, quiff);
+  }
+  root.add(headGroup);
+
+  // Articulated Shoulder -> Upper Arm -> Elbow -> Forearm -> 5-Finger Hand
   const arms = [];
-  const shoulderY = torsoY + torsoLen * 0.34;
-  const armLen = isBaby ? 0.24 : 0.46;
-  const armGeo = new THREE.CapsuleGeometry(0.082, armLen, 6, 12);
-  const handGeo = new THREE.SphereGeometry(0.076, 10, 8);
-
   for (const side of [-1, 1]) {
-    const pivot = new THREE.Group();
-    pivot.position.set(side * (torsoR * 0.92), shoulderY, 0);
+    const shoulderPivot = new THREE.Group();
+    shoulderPivot.position.set(side * 0.175, 1.385, 0);
 
-    const shoulderCap = part(new THREE.SphereGeometry(0.105, 12, 10), sCol, 0.03);
-    pivot.add(shoulderCap);
+    // Sleeve cap
+    const sleeveCap = part(new THREE.SphereGeometry(0.056, 10, 8), sCol, { map: shirtMap, thickness: 0.04 });
+    shoulderPivot.add(sleeveCap);
 
-    const arm = part(armGeo, sCol, 0.03);
-    arm.position.set(side * 0.035, -(armLen * 0.5 + 0.06), 0);
-    pivot.add(arm);
+    // Upper arm (long sleeve for flannel/guard/robber, short sleeve for tee)
+    const longSleeve = cfg.plaid || outfit === "hoodie" || outfit === "vet" || outfit === "guard" || outfit === "robber";
+    if (longSleeve) {
+      const upper = part(new THREE.CylinderGeometry(0.05, 0.042, 0.27, 12), sCol, { map: shirtMap, thickness: 0.036 });
+      upper.position.y = -0.135;
+      shoulderPivot.add(upper);
+    } else {
+      const sleeve = part(new THREE.CylinderGeometry(0.054, 0.052, 0.13, 12), sCol, { thickness: 0.038 });
+      sleeve.position.y = -0.065;
+      const bareUpper = part(new THREE.CylinderGeometry(0.039, 0.035, 0.16, 10), skinTone, { thickness: 0.04 });
+      bareUpper.position.y = -0.19;
+      shoulderPivot.add(sleeve, bareUpper);
+    }
 
-    const hand = part(handGeo, skinTone, 0.034);
-    hand.position.set(side * 0.035, -(armLen + 0.14), 0);
-    pivot.add(hand);
+    const elbowPivot = new THREE.Group();
+    elbowPivot.position.y = -0.265;
+    const elbowCap = part(new THREE.SphereGeometry(0.038, 8, 8), longSleeve ? sCol : skinTone, { map: longSleeve ? shirtMap : null, thickness: 0.04 });
+    elbowPivot.add(elbowCap);
 
-    root.add(pivot);
-    arms.push(pivot);
+    const forearm = part(
+      new THREE.CylinderGeometry(longSleeve ? 0.041 : 0.035, longSleeve ? 0.032 : 0.025, 0.245, 10),
+      longSleeve ? sCol : skinTone,
+      { map: longSleeve ? shirtMap : null, thickness: 0.04 }
+    );
+    forearm.position.y = -0.122;
+    elbowPivot.add(forearm);
+
+    const hand = makeArticulatedHand(skinTone);
+    hand.position.y = -0.245;
+    elbowPivot.add(hand);
+
+    shoulderPivot.add(elbowPivot);
+    shoulderPivot.userData.elbow = elbowPivot;
+    root.add(shoulderPivot);
+    arms.push(shoulderPivot);
   }
 
-  // Welded Hip Pivot Legs
+  // Slim fitted denim legs + low-top sneakers with crisp white soles
   const legs = [];
-  const hipY = torsoY - torsoLen * 0.48;
-  const legLen = isBaby ? 0.2 : 0.52;
-  const legGeo = new THREE.CapsuleGeometry(0.095, legLen, 6, 12);
-  const shoeGeo = new THREE.BoxGeometry(0.16, 0.1, 0.25);
-
   for (const side of [-1, 1]) {
-    const pivot = new THREE.Group();
-    pivot.position.set(side * (torsoR * 0.48), hipY, 0);
+    const hipPivot = new THREE.Group();
+    hipPivot.position.set(side * 0.088, 0.885, 0);
 
-    const leg = part(legGeo, pCol, 0.03);
-    leg.position.set(0, -(legLen * 0.5 + 0.05), 0);
-    pivot.add(leg);
+    const thigh = part(new THREE.CylinderGeometry(0.072, 0.054, 0.42, 12), pCol, { thickness: 0.03 });
+    thigh.position.y = -0.21;
+    hipPivot.add(thigh);
 
-    const shoe = part(shoeGeo, 0x3b302a, 0.035);
-    shoe.position.set(0, -(legLen + 0.15), 0.045);
-    pivot.add(shoe);
+    const kneePivot = new THREE.Group();
+    kneePivot.position.y = -0.415;
+    const shin = part(new THREE.CylinderGeometry(0.052, 0.038, 0.4, 12), pCol, { thickness: 0.032 });
+    shin.position.y = -0.2;
+    kneePivot.add(shin);
 
-    root.add(pivot);
-    legs.push(pivot);
+    const shoe = makeShoe(cfg.shoe, cfg.sole);
+    shoe.position.set(0, -0.455, 0);
+    kneePivot.add(shoe);
+
+    hipPivot.add(kneePivot);
+    hipPivot.userData.knee = kneePivot;
+    root.add(hipPivot);
+    legs.push(hipPivot);
   }
 
-  root.scale.setScalar(bodyScale);
-  root.userData = { torso, head, arms, legs, mouth };
+  if (isBaby) root.scale.setScalar(0.55);
+  root.userData = { torso: torsoGroup, head: headGroup, arms, legs, mouth };
   return root;
 }
 
@@ -139,47 +334,63 @@ export function setHumanPose(rig, pose = "idle", timeSec = 0) {
   const [armL, armR] = arms;
   const [legL, legR] = legs;
 
-  armL.rotation.set(0, 0, -0.06);
-  armR.rotation.set(0, 0, 0.06);
+  // Reset shoulders, elbows, hips, knees
+  armL.rotation.set(0, 0, -0.07);
+  armR.rotation.set(0, 0, 0.07);
+  if (armL.userData.elbow) armL.userData.elbow.rotation.set(-0.12, 0, 0);
+  if (armR.userData.elbow) armR.userData.elbow.rotation.set(-0.12, 0, 0);
   legL.rotation.set(0, 0, 0);
   legR.rotation.set(0, 0, 0);
+  if (legL.userData.knee) legL.userData.knee.rotation.set(0, 0, 0);
+  if (legR.userData.knee) legR.userData.knee.rotation.set(0, 0, 0);
   torso.rotation.x = 0;
 
   switch (pose) {
     case "walk": {
       const s = Math.sin(timeSec * 6.5);
-      armL.rotation.x = s * 0.52;
-      armR.rotation.x = -s * 0.52;
-      legL.rotation.x = -s * 0.48;
-      legR.rotation.x = s * 0.48;
+      armL.rotation.x = s * 0.45;
+      armR.rotation.x = -s * 0.45;
+      legL.rotation.x = -s * 0.42;
+      legR.rotation.x = s * 0.42;
+      if (legL.userData.knee) legL.userData.knee.rotation.x = Math.max(0, s * 0.35);
+      if (legR.userData.knee) legR.userData.knee.rotation.x = Math.max(0, -s * 0.35);
       break;
     }
     case "panic_hands_on_head":
-      armL.rotation.set(-2.45, 0, -0.45);
-      armR.rotation.set(-2.45, 0, 0.45);
-      head.position.x = Math.sin(timeSec * 14) * 0.02;
+      armL.rotation.set(-2.35, 0, -0.35);
+      armR.rotation.set(-2.35, 0, 0.35);
+      if (armL.userData.elbow) armL.userData.elbow.rotation.set(-0.9, 0, 0);
+      if (armR.userData.elbow) armR.userData.elbow.rotation.set(-0.9, 0, 0);
+      head.position.x = Math.sin(timeSec * 14) * 0.015;
       break;
     case "point":
-      armR.rotation.set(-1.3, 0, 0.12);
+      armR.rotation.set(-1.12, -0.2, 0.16);
+      if (armR.userData.elbow) armR.userData.elbow.rotation.set(-0.22, 0, 0);
+      armL.rotation.set(0.06, 0, -0.09);
+      if (armL.userData.elbow) armL.userData.elbow.rotation.set(-0.28, 0, 0);
       break;
     case "sit":
-      legL.rotation.x = -1.42;
-      legR.rotation.x = -1.42;
+      legL.rotation.x = -1.45;
+      legR.rotation.x = -1.45;
+      if (legL.userData.knee) legL.userData.knee.rotation.x = 1.45;
+      if (legR.userData.knee) legR.userData.knee.rotation.x = 1.45;
       break;
     case "kneel":
-      torso.rotation.x = 0.26;
+      torso.rotation.x = 0.28;
       legL.rotation.x = -1.05;
       legR.rotation.x = -1.05;
+      if (legL.userData.knee) legL.userData.knee.rotation.x = 1.5;
+      if (legR.userData.knee) legR.userData.knee.rotation.x = 1.5;
       break;
     case "weld":
     case "spray":
-      armR.rotation.set(-1.1 + Math.sin(timeSec * 4) * 0.1, 0, 0.16);
-      armL.rotation.set(-0.9, 0, -0.18);
+      armR.rotation.set(-1.05 + Math.sin(timeSec * 4) * 0.08, 0, 0.14);
+      armL.rotation.set(-0.85, 0, -0.18);
       break;
     case "idle":
     default:
-      armL.rotation.z = -0.06 - Math.sin(timeSec * 1.6) * 0.03;
-      armR.rotation.z = 0.06 + Math.sin(timeSec * 1.6) * 0.03;
+      armL.rotation.z = -0.07 - Math.sin(timeSec * 1.6) * 0.02;
+      armR.rotation.z = 0.07 + Math.sin(timeSec * 1.6) * 0.02;
       break;
   }
 }

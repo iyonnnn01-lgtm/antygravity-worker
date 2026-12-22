@@ -45,11 +45,11 @@ function getSkyHex(archetype, timeOfDay = "day") {
 }
 
 function addFence(group, width, z, yBase) {
-  const fenceTex = createWoodPlankTexture({ base: "#b89068", seam: "#523d2d", planks: 4, vertical: true, repeatX: 1, repeatY: 1, seed: 71 });
+  const fenceTex = createWoodPlankTexture({ base: "#cc9f72", seam: "#5c4331", planks: 4, vertical: true, repeatX: 1, repeatY: 1, seed: 71 });
   const slatCount = Math.floor(width / 0.88);
   const slatGeo = new THREE.BoxGeometry(0.84, 3.25, 0.14);
   for (let i = 0; i < slatCount; i++) {
-    const shade = [0xfdf8f0, 0xf2e7d8, 0xeadbc8][i % 3];
+    const shade = [0xffffff, 0xfbf2e6, 0xf5e8d8][i % 3];
     const s = new THREE.Mesh(slatGeo, createToonMaterial({ color: shade, map: fenceTex }));
     s.castShadow = true;
     s.receiveShadow = true;
@@ -57,7 +57,7 @@ function addFence(group, width, z, yBase) {
     s.position.set(-width / 2 + i * 0.88 + 0.44, yBase + 1.62, z);
     group.add(s);
   }
-  const railTex = createWoodPlankTexture({ base: "#9b724b", seam: "#4b3726", planks: 2, vertical: false, repeatX: 5, repeatY: 1, seed: 79 });
+  const railTex = createWoodPlankTexture({ base: "#b4865b", seam: "#563f2c", planks: 2, vertical: false, repeatX: 5, repeatY: 1, seed: 79 });
   for (const ry of [0.85, 2.6]) {
     const r = box(width, 0.22, 0.22, 0xffffff, { map: railTex, castShadow: true });
     r.position.set(0, yBase + ry, z + 0.1);

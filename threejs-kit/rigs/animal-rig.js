@@ -1,120 +1,235 @@
 import * as THREE from "three";
 import { createToonMaterial, addInkOutline } from "../shaders/toon-outline.js";
+import { createTigerCoatTexture, createTigerTailTexture } from "../shaders/procedural-textures.js";
 import { buildProceduralPlatypus } from "../procedural-models.js";
 
 /**
  * Unified quadruped / small-animal rig factory covering species seen across the 15 Shorts:
  * 'platypus', 'tiger', 'cat', 'kitten', 'dog'.
- * Includes sculpted muzzle/snout, flush torso markings, and curved upward CatmullRom tail.
+ *
+ * Tiger is modeled directly from codebruh sheet 14:
+ * - Lithe, athletic feline proportions (deep chest, tucked waist, muscular haunches — NOT a sausage!)
+ * - Seamless texture-driven coat & 8-ring tail (ZERO z-fighting collar rings!)
+ * - Cream-white chest bib, underbelly, chin, paws & flared scalloped cheek ruffs
+ * - Digitigrade slender muscular hind legs with angled hock joint
  */
 
-function part(geo, color, thickness = 0.03) {
-  const m = new THREE.Mesh(geo, createToonMaterial({ color, bands: 3 }));
-  return addInkOutline(m, { hull: true, thickness, castShadow: true });
+const INK = 0x1c1b1a;
+
+function part(geo, color, { thickness = 0.032, map = null, bands = 2, castShadow = true } = {}) {
+  const m = new THREE.Mesh(geo, createToonMaterial({ color: map ? 0xffffff : color, map, bands }));
+  return addInkOutline(m, { hull: true, thickness, color: INK, castShadow });
 }
 
-function buildCurvedTail(color, stripeColor, scaleLen = 1.0) {
-  const tailGroup = new THREE.Group();
-  const curve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0, 0),
-    new THREE.Vector3(0, 0.06 * scaleLen, -0.34 * scaleLen),
-    new THREE.Vector3(0, 0.36 * scaleLen, -0.58 * scaleLen),
-    new THREE.Vector3(0, 0.72 * scaleLen, -0.46 * scaleLen),
-    new THREE.Vector3(0, 0.84 * scaleLen, -0.22 * scaleLen),
-  ]);
-  const geo = new THREE.TubeGeometry(curve, 18, 0.065, 10, false);
-  const mesh = part(geo, color, 0.035);
-  tailGroup.add(mesh);
-
-  const tip = part(new THREE.SphereGeometry(0.068, 10, 8), stripeColor ?? color, 0.035);
-  tip.position.set(0, 0.84 * scaleLen, -0.22 * scaleLen);
-  tailGroup.add(tip);
-  return tailGroup;
-}
-
-function buildQuadruped({ bodyColor, muzzleColor = 0xf2e4cf, stripeColor = null, earShape = "tri", size = 1.0, tailLen = 1.0 }) {
+function buildCodebruhTiger(size = 1.0) {
   const g = new THREE.Group();
+  const coatHex = 0xe87d1e;
+  const creamHex = 0xf2efe9;
+  const noseHex = 0xc96d63;
 
-  const bodyR = 0.35;
-  const body = part(new THREE.CapsuleGeometry(bodyR, 0.82, 8, 16), bodyColor, 0.025);
-  body.rotation.x = Math.PI / 2;
-  body.position.set(0, 0.62, 0);
-  g.add(body);
+  const bodyMap = createTigerCoatTexture({ coat: "#e87d1e", stripe: "#1c1b1a", belly: "#f2efe9", includeBelly: true });
+  const limbMap = createTigerCoatTexture({ coat: "#e87d1e", stripe: "#1c1b1a", belly: "#f2efe9", includeBelly: false, seed: 808 });
+  const tailMap = createTigerTailTexture({ coat: "#e87d1e", stripe: "#1c1b1a" });
 
-  // Flush torso stripes (sunk slightly so they don't look like protruding collars!)
-  if (stripeColor !== null) {
-    for (const sz of [-0.32, -0.06, 0.2]) {
-      const band = new THREE.Mesh(
-        new THREE.CylinderGeometry(bodyR * 1.008, bodyR * 1.008, 0.085, 18, 1, false),
-        createToonMaterial({ color: stripeColor, bands: 2 })
-      );
-      band.rotation.x = Math.PI / 2;
-      band.position.set(0, 0.62, sz);
-      g.add(band);
-    }
+  // Sculpted athletic feline torso (deep chest -> tucked waist -> muscular rump)
+  const torsoPts = [
+    new THREE.Vector2(0.0, -0.58),
+    new THREE.Vector2(0.18, -0.54),  // rump
+    new THREE.Vector2(0.24, -0.34),  // muscular haunch
+    new THREE.Vector2(0.195, -0.04), // tucked waist
+    new THREE.Vector2(0.255, 0.3),   // deep ribcage / chest
+    new THREE.Vector2(0.235, 0.5),   // shoulders
+    new THREE.Vector2(0.125, 0.58),  // neck root
+    new THREE.Vector2(0.0, 0.59),
+  ];
+  const torsoGeo = new THREE.LatheGeometry(torsoPts, 24);
+  torsoGeo.rotateX(Math.PI / 2); // align along +Z
+  torsoGeo.scale(0.88, 1.02, 1.0);
+  torsoGeo.computeVertexNormals();
+  const torso = part(torsoGeo, 0xffffff, { map: bodyMap, thickness: 0.025 });
+  torso.position.set(0, 0.62, 0.0);
+  g.add(torso);
+
+  // Cream-white chest bib / underbelly highlight patch
+  const bib = part(new THREE.SphereGeometry(0.19, 16, 12), creamHex, { thickness: 0.02, castShadow: false });
+  bib.scale.set(0.76, 0.85, 0.7);
+  bib.position.set(0, 0.55, 0.44);
+  g.add(bib);
+
+  // Sturdy angled feline neck
+  const neck = part(new THREE.CylinderGeometry(0.135, 0.165, 0.32, 16), 0xffffff, { map: limbMap, thickness: 0.03 });
+  neck.rotation.x = 0.55;
+  neck.position.set(0, 0.74, 0.54);
+  g.add(neck);
+
+  // Sculpted feline head group
+  const head = new THREE.Group();
+  head.position.set(0, 0.84, 0.69);
+
+  const cranium = part(new THREE.SphereGeometry(0.175, 22, 18), coatHex, { thickness: 0.028 });
+  cranium.scale.set(1.06, 0.9, 1.08);
+  head.add(cranium);
+
+  // Cream-white flared cheek ruffs (signature codebruh tiger look!)
+  for (const side of [-1, 1]) {
+    const ruffShape = new THREE.Shape();
+    ruffShape.moveTo(0, -0.06);
+    ruffShape.lineTo(0.085, -0.03);
+    ruffShape.lineTo(0.065, 0.005);
+    ruffShape.lineTo(0.095, 0.035);
+    ruffShape.lineTo(0.015, 0.065);
+    ruffShape.closePath();
+    const rGeo = new THREE.ExtrudeGeometry(ruffShape, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.005, bevelSegments: 1 });
+    rGeo.translate(0, 0, -0.015);
+    const ruff = part(rGeo, creamHex, { thickness: 0.04, castShadow: false });
+    ruff.position.set(side * 0.14, -0.028, 0.055);
+    ruff.scale.x = side;
+    ruff.rotation.y = side * -0.22;
+    head.add(ruff);
   }
 
-  // Head + sculpted cheeks + protruding muzzle/snout so eyes sit INSIDE face silhouette
-  const head = part(new THREE.SphereGeometry(0.32, 20, 16), bodyColor, 0.028);
-  head.scale.set(1.06, 0.96, 1.0);
-  head.position.set(0, 0.78, 0.7);
+  // Boxy-rounded cream muzzle + lower chin
+  const muzzle = part(new THREE.BoxGeometry(0.14, 0.1, 0.12), creamHex, { thickness: 0.032 });
+  muzzle.position.set(0, -0.048, 0.16);
+  const chin = part(new THREE.SphereGeometry(0.058, 10, 8), creamHex, { thickness: 0.035, castShadow: false });
+  chin.scale.set(1.15, 0.6, 0.9);
+  chin.position.set(0, -0.098, 0.168);
+  head.add(muzzle, chin);
+
+  // Muted coral-terracotta nose pad
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), new THREE.MeshBasicMaterial({ color: noseHex }));
+  nose.scale.set(1.35, 0.85, 0.85);
+  nose.position.set(0, -0.018, 0.224);
+  head.add(nose);
+
+  // Crisp almond feline eyes + dark forehead chevron stripes
+  const eyeMat = new THREE.MeshBasicMaterial({ color: INK });
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 8), eyeMat);
+    eye.scale.set(1.1, 0.82, 0.6);
+    eye.position.set(side * 0.078, 0.036, 0.168);
+    head.add(eye);
+  }
+  // Signature black forehead stripes (painted-style slim flush strips)
+  for (const sx of [-0.045, 0.0, 0.045]) {
+    const st = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.058, 0.01), eyeMat);
+    st.position.set(sx, 0.105, 0.145);
+    st.rotation.x = -0.58;
+    head.add(st);
+  }
+
+  // Small rounded-triangular cup ears with dark rims
+  for (const side of [-1, 1]) {
+    const ear = part(new THREE.ConeGeometry(0.056, 0.095, 8), coatHex, { thickness: 0.045 });
+    ear.position.set(side * 0.132, 0.155, -0.015);
+    ear.rotation.z = side * -0.3;
+    const earTip = new THREE.Mesh(new THREE.ConeGeometry(0.054, 0.038, 8), eyeMat);
+    earTip.position.set(0, 0.032, 0);
+    ear.add(earTip);
+    head.add(ear);
+  }
   g.add(head);
 
-  const muzzle = part(new THREE.SphereGeometry(0.155, 14, 12), muzzleColor, 0.028);
-  muzzle.scale.set(1.18, 0.84, 0.96);
-  muzzle.position.set(0, 0.7, 0.96);
+  // Expressive J/S-curve ringed tail (8 charcoal rings + solid black tip!)
+  const tailCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.66, -0.52),
+    new THREE.Vector3(0, 0.62, -0.78),
+    new THREE.Vector3(0, 0.82, -0.96),
+    new THREE.Vector3(0, 1.12, -0.92),
+    new THREE.Vector3(0, 1.24, -0.74),
+  ]);
+  const tailGeo = new THREE.TubeGeometry(tailCurve, 22, 0.046, 10, false);
+  const tail = part(tailGeo, 0xffffff, { map: tailMap, thickness: 0.03 });
+  g.add(tail);
+
+  // Slender athletic forelegs
+  const legs = [];
+  for (const side of [-1, 1]) {
+    const leg = new THREE.Group();
+    leg.position.set(side * 0.145, 0.56, 0.34);
+    const upper = part(new THREE.CylinderGeometry(0.072, 0.052, 0.3, 12), 0xffffff, { map: limbMap, thickness: 0.036 });
+    upper.position.y = -0.15;
+    const lower = part(new THREE.CylinderGeometry(0.05, 0.042, 0.25, 10), coatHex, { thickness: 0.04 });
+    lower.position.set(0, -0.4, 0.015);
+    const paw = part(new THREE.SphereGeometry(0.06, 10, 8), creamHex, { thickness: 0.04 });
+    paw.scale.set(1.0, 0.58, 1.32);
+    paw.position.set(0, -0.525, 0.045);
+    leg.add(upper, lower, paw);
+    g.add(leg);
+    legs.push(leg);
+  }
+
+  // Digitigrade feline hind legs (muscular thigh -> angled hock -> vertical lower leg -> cream paw!)
+  for (const side of [-1, 1]) {
+    const leg = new THREE.Group();
+    leg.position.set(side * 0.15, 0.58, -0.35);
+    const thigh = part(new THREE.CylinderGeometry(0.095, 0.058, 0.32, 12), 0xffffff, { map: limbMap, thickness: 0.032 });
+    thigh.position.set(0, -0.12, -0.02);
+    thigh.rotation.x = 0.28;
+    const calf = part(new THREE.CylinderGeometry(0.054, 0.044, 0.28, 10), coatHex, { thickness: 0.04 });
+    calf.position.set(0, -0.38, -0.085);
+    calf.rotation.x = -0.22;
+    const paw = part(new THREE.SphereGeometry(0.058, 10, 8), creamHex, { thickness: 0.04 });
+    paw.scale.set(0.98, 0.58, 1.32);
+    paw.position.set(0, -0.545, -0.025);
+    leg.add(thigh, calf, paw);
+    g.add(leg);
+    legs.push(leg);
+  }
+
+  g.scale.setScalar(size);
+  g.userData = { head, tail, legs };
+  return g;
+}
+
+function buildQuadruped({ bodyColor, muzzleColor = 0xf2e4cf, earShape = "tri", size = 1.0, tailLen = 0.9 }) {
+  const g = new THREE.Group();
+  const body = part(new THREE.CapsuleGeometry(0.32, 0.72, 8, 14), bodyColor, { thickness: 0.026 });
+  body.rotation.x = Math.PI / 2;
+  body.position.set(0, 0.58, 0);
+  g.add(body);
+
+  const head = part(new THREE.SphereGeometry(0.28, 18, 14), bodyColor, { thickness: 0.028 });
+  head.position.set(0, 0.74, 0.62);
+  g.add(head);
+
+  const muzzle = part(new THREE.SphereGeometry(0.135, 12, 10), muzzleColor, { thickness: 0.03 });
+  muzzle.scale.set(1.12, 0.82, 0.95);
+  muzzle.position.set(0, 0.67, 0.84);
   g.add(muzzle);
 
-  // Ears with subtle inner pink/warm ear patch
-  const earGeo = earShape === "floppy" ? new THREE.CapsuleGeometry(0.08, 0.22, 4, 8) : new THREE.ConeGeometry(0.105, 0.22, 8);
+  const earGeo = earShape === "floppy" ? new THREE.CapsuleGeometry(0.075, 0.2, 4, 8) : new THREE.ConeGeometry(0.095, 0.2, 8);
   for (const side of [-1, 1]) {
-    const ear = part(earGeo, bodyColor, 0.036);
-    ear.position.set(side * 0.2, earShape === "floppy" ? 0.74 : 1.04, 0.66);
+    const ear = part(earGeo, bodyColor, { thickness: 0.038 });
+    ear.position.set(side * 0.18, earShape === "floppy" ? 0.7 : 0.97, 0.58);
     if (earShape === "floppy") ear.rotation.z = side * 0.28;
-    else ear.rotation.z = side * -0.18;
     g.add(ear);
   }
 
-  // Cartoon eyes recessed cleanly inside upper-front face
-  const eyeGeo = new THREE.SphereGeometry(0.056, 12, 10);
-  const pupilGeo = new THREE.SphereGeometry(0.034, 10, 8);
-  const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const darkMat = new THREE.MeshBasicMaterial({ color: 0x2a221c });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: INK });
   for (const side of [-1, 1]) {
-    const sclera = addInkOutline(new THREE.Mesh(eyeGeo, whiteMat), { hull: true, thickness: 0.08, castShadow: false });
-    const pupil = new THREE.Mesh(pupilGeo, darkMat);
-    pupil.position.set(0, 0, 0.032);
-    sclera.add(pupil);
-    sclera.position.set(side * 0.125, 0.84, 0.94);
-    g.add(sclera);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), eyeMat);
+    eye.position.set(side * 0.1, 0.8, 0.85);
+    g.add(eye);
   }
-
-  // Nose on top of muzzle
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), darkMat);
-  nose.scale.set(1.25, 0.85, 0.9);
-  nose.position.set(0, 0.75, 1.09);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), eyeMat);
+  nose.position.set(0, 0.71, 0.96);
   g.add(nose);
 
-  // Curved upward tail that stays INSIDE the 9:16 silhouette!
-  const tail = buildCurvedTail(bodyColor, stripeColor, tailLen);
-  tail.position.set(0, 0.66, -0.68);
+  const tailCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.62, -0.56),
+    new THREE.Vector3(0, 0.68, -0.82),
+    new THREE.Vector3(0, 0.96, -0.88 * tailLen),
+  ]);
+  const tail = part(new THREE.TubeGeometry(tailCurve, 14, 0.052, 8, false), bodyColor, { thickness: 0.035 });
   g.add(tail);
 
-  // 4 rounded legs with paw caps
   const legs = [];
-  const legGeo = new THREE.CapsuleGeometry(0.095, 0.34, 6, 12);
-  const pawGeo = new THREE.SphereGeometry(0.105, 10, 8);
-  for (const [lx, lz] of [[-0.22, 0.4], [0.22, 0.4], [-0.22, -0.36], [0.22, -0.36]]) {
-    const legGroup = new THREE.Group();
-    const leg = part(legGeo, bodyColor, 0.035);
-    leg.position.set(0, 0.28, 0);
-    const paw = part(pawGeo, muzzleColor, 0.035);
-    paw.scale.set(1.0, 0.68, 1.18);
-    paw.position.set(0, 0.08, 0.035);
-    legGroup.add(leg, paw);
-    legGroup.position.set(lx, 0, lz);
-    g.add(legGroup);
-    legs.push(legGroup);
+  for (const [lx, lz] of [[-0.19, 0.34], [0.19, 0.34], [-0.19, -0.32], [0.19, -0.32]]) {
+    const leg = part(new THREE.CapsuleGeometry(0.078, 0.34, 5, 10), bodyColor, { thickness: 0.035 });
+    leg.position.set(lx, 0.26, lz);
+    g.add(leg);
+    legs.push(leg);
   }
 
   g.scale.setScalar(size);
@@ -125,13 +240,13 @@ function buildQuadruped({ bodyColor, muzzleColor = 0xf2e4cf, stripeColor = null,
 export function createAnimalRig(species = "platypus") {
   switch (species) {
     case "tiger":
-      return buildQuadruped({ bodyColor: 0xe07b39, muzzleColor: 0xf4e8d3, stripeColor: 0x2a221c, earShape: "tri", size: 1.48, tailLen: 0.92 });
+      return buildCodebruhTiger(1.42);
     case "cat":
-      return buildQuadruped({ bodyColor: 0x2f3640, muzzleColor: 0xebeef2, stripeColor: 0xebeef2, earShape: "tri", size: 0.9, tailLen: 0.9 });
+      return buildQuadruped({ bodyColor: 0x2f3640, muzzleColor: 0xebeef2, earShape: "tri", size: 0.9, tailLen: 0.95 });
     case "kitten":
-      return buildQuadruped({ bodyColor: 0xe8bc92, muzzleColor: 0xf8eee0, stripeColor: null, earShape: "tri", size: 0.52, tailLen: 0.65 });
+      return buildQuadruped({ bodyColor: 0xe8bc92, muzzleColor: 0xf8eee0, earShape: "tri", size: 0.52, tailLen: 0.7 });
     case "dog":
-      return buildQuadruped({ bodyColor: 0xc99f74, muzzleColor: 0xeadbc5, stripeColor: null, earShape: "floppy", size: 0.95, tailLen: 0.72 });
+      return buildQuadruped({ bodyColor: 0xc99f74, muzzleColor: 0xeadbc5, earShape: "floppy", size: 0.95, tailLen: 0.75 });
     case "platypus":
     default:
       return buildProceduralPlatypus();
