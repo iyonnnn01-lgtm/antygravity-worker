@@ -1,0 +1,71 @@
+name: Analyze Camera Motion DNA
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Tag GitHub Release berisi video referensi"
+        required: false
+        type: string
+        default: "refs-v1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: analyze-camera-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        asset:
+          - "codebruh.-.If.your.Platypus.close.her.eyes.don.t.interrupt.webm"
+          - "codebruh.-.Drone.propellers.do.NOT.all.spin.the.same.way.webm"
+          - "codebruh.-.Why.your.ATM.PIN.only.has.4.digits.webm"
+          - "codebruh.-.Your.Tiger.secretly.LOVES.water.webm"
+          - "codebruh.-.Don.t.give.your.Alien.Cat.food.webm"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install opencv-python-headless, numpy & Pillow
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          fi
+          pip install --no-cache-dir opencv-python-headless numpy Pillow
+
+      - name: Download asset from Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+          ASSET: ${{ matrix.asset }}
+        run: |
+          mkdir -p _vid
+          gh release download "$TAG" --pattern "$ASSET" --dir _vid
+
+      - name: Run optical-flow camera analysis & build dense motion strips
+        env:
+          ASSET: ${{ matrix.asset }}
+        run: |
+          SAFE_ID=$(echo "$ASSET" | sed 's/[^A-Za-z0-9_-]/_/g' | cut -c1-36)
+          python scripts/analyze_camera_motion.py "_vid/${ASSET}" --id "$SAFE_ID" --out-dir "cam_out/${SAFE_ID}"
+          rm -rf _vid
+
+      - name: Upload camera motion analysis
+        uses: actions/upload-artifact@v4
+        with:
+          name: camera-${{ strategy.job-index }}
+          path: cam_out/
+          retention-days: 3
