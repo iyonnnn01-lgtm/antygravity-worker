@@ -27,8 +27,13 @@ function buildCodebruhTiger(size = 1.0) {
   const creamHex = 0xf2efe9;
   const noseHex = 0xc96d63;
 
-  const bodyMap = createTigerCoatTexture({ coat: "#e87d1e", stripe: "#1c1b1a", belly: "#f2efe9", includeBelly: true });
+  // Signature codebruh tiger coat (rotate UV 90° so tapered stripes wrap VERTICALLY around ribs!)
+  const bodyMap = createTigerCoatTexture({ coat: "#e87d1e", stripe: "#1c1b1a", belly: "#f2efe9", includeBelly: false, seed: 777 });
+  bodyMap.center.set(0.5, 0.5);
+  bodyMap.rotation = Math.PI / 2;
   const limbMap = createTigerCoatTexture({ coat: "#e87d1e", stripe: "#1c1b1a", belly: "#f2efe9", includeBelly: false, seed: 808 });
+  limbMap.center.set(0.5, 0.5);
+  limbMap.rotation = Math.PI / 2;
   const tailMap = createTigerTailTexture({ coat: "#e87d1e", stripe: "#1c1b1a" });
 
   // Sculpted athletic feline torso (deep chest -> tucked waist -> muscular rump)
@@ -50,11 +55,17 @@ function buildCodebruhTiger(size = 1.0) {
   torso.position.set(0, 0.62, 0.0);
   g.add(torso);
 
-  // Cream-white chest bib / underbelly highlight patch
+  // Cream-white chest bib & smooth underbelly strip (always on the actual ventral underside!)
   const bib = part(new THREE.SphereGeometry(0.19, 16, 12), creamHex, { thickness: 0.02, castShadow: false });
-  bib.scale.set(0.76, 0.85, 0.7);
+  bib.scale.set(0.76, 0.85, 0.72);
   bib.position.set(0, 0.55, 0.44);
   g.add(bib);
+
+  const bellyStrip = part(new THREE.CapsuleGeometry(0.135, 0.68, 6, 12), creamHex, { thickness: 0.015, castShadow: false });
+  bellyStrip.rotation.x = Math.PI / 2;
+  bellyStrip.scale.set(0.88, 1.0, 0.65);
+  bellyStrip.position.set(0, 0.47, 0.02);
+  g.add(bellyStrip);
 
   // Sturdy angled feline neck
   const neck = part(new THREE.CylinderGeometry(0.135, 0.165, 0.32, 16), 0xffffff, { map: limbMap, thickness: 0.03 });
@@ -118,14 +129,14 @@ function buildCodebruhTiger(size = 1.0) {
     head.add(st);
   }
 
-  // Small rounded-triangular cup ears with dark rims
+  // Small rounded-triangular cup ears with subtle dark back tips
   for (const side of [-1, 1]) {
-    const ear = part(new THREE.ConeGeometry(0.056, 0.095, 8), coatHex, { thickness: 0.045 });
-    ear.position.set(side * 0.132, 0.155, -0.015);
-    ear.rotation.z = side * -0.3;
-    const earTip = new THREE.Mesh(new THREE.ConeGeometry(0.054, 0.038, 8), eyeMat);
-    earTip.position.set(0, 0.032, 0);
-    ear.add(earTip);
+    const ear = part(new THREE.ConeGeometry(0.056, 0.095, 10), coatHex, { thickness: 0.036 });
+    ear.position.set(side * 0.128, 0.16, -0.018);
+    ear.rotation.z = side * -0.28;
+    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.06, 8), new THREE.MeshBasicMaterial({ color: creamHex }));
+    inner.position.set(0, -0.008, 0.026);
+    ear.add(inner);
     head.add(ear);
   }
   g.add(head);

@@ -144,11 +144,12 @@ export function createAlienRig({ scale = 1.0, color = ALIEN_GREEN } = {}) {
   const head = part(makeAlienHeadGeometry(), color, { thickness: 0.024 });
   headGroup.add(head);
 
-  // HUGE tilted jet-black almond eyes following cheek contour
+  // HUGE tilted jet-black almond eyes spaced cleanly apart on cheeks (NOT touching at bridge!)
   for (const side of [-1, 1]) {
     const eye = makeAlienEyeMesh();
-    eye.position.set(side * 0.088, 0.008, 0.162);
-    eye.rotation.set(-0.08, side * 0.34, side * -0.44);
+    // Positive Z rotation tilts outer corner UP & inner corner DOWN for classic Grey alien eyes
+    eye.position.set(side * 0.098, 0.016, 0.158);
+    eye.rotation.set(-0.08, side * 0.42, side * 0.34);
     if (side === -1) eye.scale.x = -1;
     headGroup.add(eye);
   }
