@@ -24,7 +24,8 @@ def build_video_filter(duration: float, grade: bool, fade_sec: float) -> str:
     if fade_sec > 0 and duration > fade_sec * 2.5:
         filters.append(f"fade=t=in:st=0:d={fade_sec:.3f}")
         filters.append(f"fade=t=out:st={max(0.1, duration - fade_sec):.3f}:d={fade_sec:.3f}")
-    filters.append("format=yuv420p")
+    # Force TV-range bt709 yuv420p (fixes yuvj420p warning when encoding from JPG shards)
+    filters.append("scale=out_color_matrix=bt709:out_range=tv,format=yuv420p")
     return ",".join(filters)
 
 
@@ -75,7 +76,7 @@ def main() -> None:
     parser.add_argument("--audio-mode", default="vo-only", choices=["vo-only", "ref-audio", "vo-plus-ref-ducked", "none"])
     parser.add_argument("--grade", action="store_true", help="Apply cinematic vignette, grain, and color eq")
     parser.add_argument("--enable-sfx", action="store_true", help="Add subtle impact SFX on shot cuts")
-    parser.add_argument("--fade", type=float, default=0.2, help="Fade in/out duration in seconds")
+    parser.add_argument("--fade", type=float, default=0.0, help="Optional fade in/out seconds (default 0 so Frame 0 thumbnail is never black)")
     parser.add_argument("-o", "--output", default="output/remake.mp4")
     args = parser.parse_args()
 
@@ -180,6 +181,14 @@ def main() -> None:
         "18",
         "-pix_fmt",
         "yuv420p",
+        "-color_range",
+        "tv",
+        "-colorspace",
+        "bt709",
+        "-color_primaries",
+        "bt709",
+        "-color_trc",
+        "bt709",
         "-movflags",
         "+faststart",
         args.output,
