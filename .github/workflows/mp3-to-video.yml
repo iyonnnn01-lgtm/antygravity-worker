@@ -343,12 +343,13 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install ffmpeg
+      - name: Install ffmpeg & Pillow
         run: |
           if ! command -v ffmpeg >/dev/null 2>&1; then
             sudo apt-get update -qq
             sudo apt-get install -y -qq ffmpeg
           fi
+          pip install --no-cache-dir --upgrade Pillow
 
       - name: Finish, grade & mux original MP3 audio
         env:
@@ -370,6 +371,19 @@ jobs:
             $GRADE_FLAG \
             $SFX_FLAG \
             -o output/video.mp4
+
+      - name: Run automated QA visual-bug audit (optional VLM if GEMINI_API_KEY set)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          VLM_FLAG=""
+          if [ -n "$GEMINI_API_KEY" ]; then VLM_FLAG="--vlm"; fi
+          python scripts/qa_audit.py output/video.mp4 \
+            --spec output/spec.json \
+            --transcript output/transcript.json \
+            --out-dir output \
+            --samples 12 \
+            $VLM_FLAG
           rm -rf output/frames output/input_audio.mp3
           ls -lh output/
 

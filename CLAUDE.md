@@ -22,6 +22,7 @@ Read the relevant `SKILL.md` before executing each phase:
 | **`threejs-skills`** | `skills/threejs-skills/skills/threejs-*/SKILL.md` | 18 verified modules for `three@0.188.0`, WebGPU/TSL, shaders, lighting, loaders, R3F |
 | **`webapp-testing`** | `skills/webapp-testing/SKILL.md` | Playwright headless verification (`with_server.py`, screenshots, console error checks) |
 | **`asset-restyle`** | `skills/asset-restyle/SKILL.md` | Fetch `.glb` props/animals from **Hugging Face Objaverse (`allenai/objaverse`)** or **Sketchfab**, then restyle them to match the reference video via `threejs-kit/style-adapter.js` |
+| **`video-qa-reviewer`** | `skills/video-qa-reviewer/SKILL.md` (subagent: `.claude/agents/video-qa.md`) | **Independent 2nd AI Agent for QA**: audits technical parity + pixel/image/3D bugs (clipping, Z-fighting, empty frames, frozen animation, bloom blowout, text overlap, 9:16 safe-zone, Frame 0, audio sync) via `scripts/qa_audit.py` |
 
 ## Primary Pipeline Scripts (`scripts/`)
 - `scripts/transcribe_whisper.py` — Runs `faster-whisper` (CPU-fast, `word_timestamps=True`, optional `--engine groq`) on an `.mp3`/audio file → outputs `transcript.json`, `subtitles.srt`, `subtitles.vtt`, and `audio_envelope.json` (per-frame RMS energy for audio-reactive visuals).

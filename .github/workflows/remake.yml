@@ -501,6 +501,18 @@ jobs:
             --spec output/spec.json \
             -o output/compare_sheet.png
 
+      - name: Run automated QA visual-bug audit (optional VLM if GEMINI_API_KEY set)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          VLM_FLAG=""
+          if [ -n "$GEMINI_API_KEY" ]; then VLM_FLAG="--vlm"; fi
+          python scripts/qa_audit.py output/remake.mp4 \
+            --spec output/spec.json \
+            --out-dir output \
+            --samples 12 \
+            $VLM_FLAG
+
       - name: Cleanup raw frames & source video
         run: |
           rm -rf output/frames output/ref_input.mp4
