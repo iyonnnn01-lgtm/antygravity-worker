@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Pemanggang Drum Baja — Codebruh 11-Beat</title>
+    <title>Pemanggang Drum Baja — Codebruh Final</title>
     <link rel="stylesheet" href="../node_modules/@fontsource/inter/700.css" />
     <link rel="stylesheet" href="../node_modules/@fontsource/inter/800.css" />
     <style>
@@ -13,47 +13,58 @@
       canvas#gauge {
         position: fixed;
         left: 50%;
-        top: 41%;
+        top: 43%;
         transform: translate(-50%, -50%);
         pointer-events: none;
         display: none;
       }
+      /* Authentic codebruh callout: straight horizontal (0deg), warm golden-yellow, crisp thin ink stroke, NO heavy muddy shadow, pops briefly & fades out! */
       .callout {
         position: fixed;
-        top: 12%;
+        top: 15%;
         left: 50%;
-        transform: translateX(-50%) rotate(-3deg);
+        transform: translateX(-50%);
         text-align: center;
         text-transform: uppercase;
-        font-size: clamp(34px, 7.6vmin, 88px);
+        font-family: "Inter", system-ui, sans-serif;
+        font-size: clamp(32px, 6.8vmin, 78px);
         font-weight: 800;
-        line-height: 0.94;
-        letter-spacing: -0.02em;
-        color: #facc15;
-        -webkit-text-stroke: 8px #1a1918;
+        line-height: 0.98;
+        letter-spacing: -0.015em;
+        color: #f4c542;
+        -webkit-text-stroke: 5px #181818;
         paint-order: stroke fill;
-        text-shadow: 0 7px 0 #1a1918, 0 12px 24px rgba(0, 0, 0, 0.30);
+        text-shadow: 0 3px 0 #181818;
         pointer-events: none;
         display: none;
         white-space: pre-line;
       }
+      .callout .sub {
+        display: block;
+        font-size: 0.62em;
+        color: #f7eed6;
+        -webkit-text-stroke: 4px #181818;
+        margin-top: 2px;
+      }
       .badge { position: fixed; pointer-events: none; display: none; }
+      /* Authentic codebruh captions: clean crisp white rounded bold sans at ~67.5% height, thin sharp ink outline, zero chunky drop-shadow box! */
       .captions {
         position: fixed;
         left: 50%;
-        top: 72%;
+        top: 67.5%;
         transform: translate(-50%, -50%);
-        max-width: 92%;
+        max-width: 90%;
         white-space: nowrap;
         text-align: center;
-        font-size: clamp(30px, 6.2vmin, 82px);
+        font-family: "Inter", system-ui, sans-serif;
+        font-size: clamp(24px, 5.2vmin, 62px);
         font-weight: 800;
-        line-height: 1.02;
-        letter-spacing: -0.02em;
+        line-height: 1.04;
+        letter-spacing: 0.004em;
         color: #ffffff;
-        -webkit-text-stroke: 7px #1a1918;
+        -webkit-text-stroke: 4.5px #181818;
         paint-order: stroke fill;
-        text-shadow: 0 5px 0 #1a1918, 0 8px 16px rgba(0, 0, 0, 0.28);
+        text-shadow: 0 2px 5px rgba(0, 0, 0, 0.28);
         pointer-events: none;
       }
     </style>

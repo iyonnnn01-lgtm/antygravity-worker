@@ -197,17 +197,17 @@ const T_THERM  = 80.2;
 const T_WARN   = 93.8;
 
 const BEATS = [
-  { id: "cut",    t0: T_OPEN,   t1: T_HINGE,  callout: "DRUM JADI\nPEMANGGANG!" },
-  { id: "hinge",  t0: T_HINGE,  t1: T_LEGS,   callout: "ENGSEL\nBELAKANG" },
-  { id: "legs",   t0: T_LEGS,   t1: T_HANDLE, callout: "4 KAKI\nPIPA BAJA" },
-  { id: "handle", t0: T_HANDLE, t1: T_ASH,    callout: "PEGANGAN\nKAYU" },
-  { id: "ash",    t0: T_ASH,    t1: T_VENT,   callout: "PENAMPUNG\nABU" },
-  { id: "vent",   t0: T_VENT,   t1: T_GRATE,  callout: "2 LUBANG\nVENTILASI" },
-  { id: "grate",  t0: T_GRATE,  t1: T_WHEEL,  callout: "JERUJI\nPEMANGGANG" },
-  { id: "wheel",  t0: T_WHEEL,  t1: T_SHELF,  callout: "POROS &\nRODA" },
-  { id: "shelf",  t0: T_SHELF,  t1: T_THERM,  callout: "RAK KAYU\nDEPAN" },
-  { id: "therm",  t0: T_THERM,  t1: T_WARN,   callout: "TERMOMETER\nBIMETAL" },
-  { id: "warn",   t0: T_WARN,   t1: duration, callout: "BAHAYA!\nDRUM KIMIA" },
+  { id: "cut",    t0: T_OPEN,   t1: T_HINGE,  callout: "TUTUP",       sub: "KALENG SARDEN", labelAt: 7.0,  labelDur: 2.6 },
+  { id: "hinge",  t0: T_HINGE,  t1: T_LEGS,   callout: "ENGSEL",      sub: "2 PELAT LIPAT", labelAt: 5.0,  labelDur: 2.8 },
+  { id: "legs",   t0: T_LEGS,   t1: T_HANDLE, callout: "4 KAKI",      sub: "PIPA BAJA",     labelAt: 3.4,  labelDur: 2.6 },
+  { id: "handle", t0: T_HANDLE, t1: T_ASH,    callout: "PEGANGAN",    sub: "KAYU ADEM",     labelAt: 5.2,  labelDur: 2.6 },
+  { id: "ash",    t0: T_ASH,    t1: T_VENT,   callout: "ABU",         sub: "KALENG GANTUNG",labelAt: 5.4,  labelDur: 2.8 },
+  { id: "vent",   t0: T_VENT,   t1: T_GRATE,  callout: "VENTILASI",   sub: "BAWAH & ATAS",  labelAt: 4.0,  labelDur: 3.0 },
+  { id: "grate",  t0: T_GRATE,  t1: T_WHEEL,  callout: "JERUJI",      sub: "BATANG BAJA",   labelAt: 4.5,  labelDur: 2.8 },
+  { id: "wheel",  t0: T_WHEEL,  t1: T_SHELF,  callout: "RODA",        sub: "POROS BAJA",    labelAt: 5.5,  labelDur: 2.8 },
+  { id: "shelf",  t0: T_SHELF,  t1: T_THERM,  callout: "RAK DEPAN",   sub: "PAPAN KAYU",    labelAt: 3.0,  labelDur: 2.6 },
+  { id: "therm",  t0: T_THERM,  t1: T_WARN,   callout: "TERMOMETER",  sub: "KUMPARAN SUHU", labelAt: 8.2,  labelDur: 3.2 },
+  { id: "warn",   t0: T_WARN,   t1: duration, callout: "BAHAYA!",     sub: "DRUM KIMIA",    labelAt: 0.25, labelDur: 8.5 },
 ];
 
 // =========================================================
@@ -586,14 +586,28 @@ sparks.visible = false;
 scene.add(sparks);
 
 // =========================================================
-// HUD Helpers
+// Authentic codebruh Timed Callout (pops in straight horizontal on reveal, holds briefly, then fades out!)
 // =========================================================
-function popCallout(text, ageSec) {
-  if (!text) { calloutEl.style.display = "none"; return; }
-  const sp = clamp01(ageSec / 0.2);
-  const sc = sp < 0.6 ? 0.68 + (sp / 0.6) * 0.44 : 1.12 - ((sp - 0.6) / 0.4) * 0.12;
-  calloutEl.textContent = text;
-  calloutEl.style.transform = `translateX(-50%) rotate(-3deg) scale(${sc.toFixed(3)})`;
+function popCallout(beat, beatTimeSec) {
+  const start = beat.labelAt ?? 0.2;
+  const dur = beat.labelDur ?? 2.6;
+  const age = beatTimeSec - start;
+  if (!beat.callout || age < 0 || age > dur) {
+    calloutEl.style.display = "none";
+    return;
+  }
+  const inP = clamp01(age / 0.22);
+  const outP = clamp01((dur - age) / 0.28);
+  const sc = inP < 0.65
+    ? 0.72 + (inP / 0.65) * 0.36
+    : 1.08 - ((inP - 0.65) / 0.35) * 0.08;
+  const finalSc = sc * (0.94 + outP * 0.06);
+  const alpha = Math.min(clamp01(age / 0.14), outP);
+  calloutEl.innerHTML = beat.sub
+    ? `${beat.callout}<span class="sub">${beat.sub}</span>`
+    : beat.callout;
+  calloutEl.style.opacity = alpha.toFixed(3);
+  calloutEl.style.transform = `translateX(-50%) scale(${finalSc.toFixed(3)})`;
   calloutEl.style.display = "block";
 }
 
@@ -801,7 +815,7 @@ window.__renderAt = function (timeSec) {
       break;
     }
 
-    // BEAT 4: TIGHT CLOSE-UP on hot cherry-red lid front rim -> wooden handle pops on!
+    // BEAT 4: TIGHT CLOSE-UP on hot cherry-red lid front rim -> human face & recoiling hand STAY in frame!
     case "handle": {
       const heatPulse = bt < 4.4 ? 0.55 + 0.45 * Math.sin(bt * 10) : 0;
       lidMat.color.lerp(new THREE.Color(0xc93b24), heatPulse * 0.78);
@@ -810,16 +824,16 @@ window.__renderAt = function (timeSec) {
       lidAngle = bt < 4.4 ? -0.18 : -easeOutBack(clamp01((bt - 5.2) / 0.9)) * 1.45;
       if (bt < 4.4) {
         const pull = clamp01((bt - 2.0) / 0.6);
-        placeHuman(0.15 - pull * 0.35, 1.55 + pull * 0.3, 2.75, "reach_burn", t, true);
+        placeHuman(0.18 - pull * 0.22, 1.55 + pull * 0.18, 2.65, "reach_burn", t, true);
         renderBadgeElement(badgeEl, "alert", { xPercent: 52, yPercent: 32, ageSec: bt });
       } else {
         handleGroup.scale.setScalar(easeOutBack(clamp01((bt - 4.4) / 0.55)));
-        placeHuman(-0.15, 1.45, 2.6, "point", t, true);
+        placeHuman(0.05, 1.48, 2.55, "point", t, true);
       }
       camKeyframes = [
-        { t: 0.0, pos: [2.2, 2.4, 5.8], lookAt: [0.55, GY + 1.85, 0.45], fov: 39, ease: "linear" },
-        { t: 0.55, pos: [1.5, 2.1, 4.7], lookAt: [0.55, GY + 1.95, 0.55], fov: 38, ease: "in-out-quint" },
-        { t: 1.0, pos: [2.5, 2.3, 5.4], lookAt: [0.55, GY + 1.9, 0.4], fov: 39, ease: "in-out-quint" },
+        { t: 0.0, pos: [2.4, 2.6, 6.7], lookAt: [0.35, GY + 1.8, 0.4], fov: 40, ease: "linear" },
+        { t: 0.55, pos: [1.8, 2.35, 5.7], lookAt: [0.32, GY + 1.9, 0.45], fov: 39, ease: "in-out-quint" },
+        { t: 1.0, pos: [2.5, 2.5, 6.4], lookAt: [0.35, GY + 1.85, 0.35], fov: 39, ease: "in-out-quint" },
       ];
       break;
     }
@@ -988,11 +1002,11 @@ window.__renderAt = function (timeSec) {
         bottomVent.userData.disc.rotation.z = tempVal * 2.4;
         airInArrow.visible = true;
       }
-      // Straight-on reverse front shot over the flaming grill into human's panicked face!
+      // Raised reverse front shot over the flaming grill so human's HEAD & WAVING ARMS show clearly!
       camKeyframes = [
-        { t: 0.0, pos: [0.65, 2.6, 6.2], lookAt: [0.65, GY + 2.1, -0.35], fov: 40, ease: "linear" },
-        { t: 0.5, pos: [0.95, 2.8, 5.4], lookAt: [0.65, GY + 2.2, -0.25], fov: 39, ease: "in-out-quint" },
-        { t: 1.0, pos: [0.65, 2.95, 6.1], lookAt: [0.65, GY + 2.25, -0.5], fov: 40, ease: "in-out-quint" },
+        { t: 0.0, pos: [0.65, 3.55, 6.7], lookAt: [0.65, GY + 2.25, -0.4], fov: 40, ease: "linear" },
+        { t: 0.5, pos: [0.95, 3.7, 5.9], lookAt: [0.65, GY + 2.3, -0.3], fov: 39, ease: "in-out-quint" },
+        { t: 1.0, pos: [0.65, 3.8, 6.5], lookAt: [0.65, GY + 2.35, -0.5], fov: 40, ease: "in-out-quint" },
       ];
       break;
     }
@@ -1029,7 +1043,7 @@ window.__renderAt = function (timeSec) {
   camera.up.set(0, 1, 0);
   camera.lookAt(camState.target);
 
-  popCallout(beat.callout, bt);
+  popCallout(beat, bt);
   renderer.render(scene, camera);
 };
 
