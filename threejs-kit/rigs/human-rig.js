@@ -293,6 +293,7 @@ export function createHumanRig({
 
     shoulderPivot.add(elbowPivot);
     shoulderPivot.userData.elbow = elbowPivot;
+    shoulderPivot.userData.hand = hand;
     root.add(shoulderPivot);
     arms.push(shoulderPivot);
   }
@@ -324,7 +325,15 @@ export function createHumanRig({
   }
 
   if (isBaby) root.scale.setScalar(0.55);
-  root.userData = { torso: torsoGroup, head: headGroup, arms, legs, mouth };
+  root.userData = {
+    torso: torsoGroup,
+    head: headGroup,
+    arms,
+    legs,
+    mouth,
+    leftHand: arms[0]?.userData?.hand || null,
+    rightHand: arms[1]?.userData?.hand || null,
+  };
   return root;
 }
 
@@ -384,11 +393,63 @@ export function setHumanPose(rig, pose = "idle", timeSec = 0) {
       break;
     case "weld":
     case "spray":
-      armR.rotation.set(-1.05 + Math.sin(timeSec * 4) * 0.08, 0, 0.14);
-      armL.rotation.set(-0.85, 0, -0.18);
+    case "drill":
+      torso.rotation.x = 0.08;
+      armR.rotation.set(-1.18 + Math.sin(timeSec * 5.2) * 0.09, -0.08, 0.14);
+      if (armR.userData.elbow) armR.userData.elbow.rotation.set(-0.22, 0, 0);
+      armL.rotation.set(-0.78, 0.12, -0.18);
+      if (armL.userData.elbow) armL.userData.elbow.rotation.set(-0.35, 0, 0);
       break;
+    case "hold_lid":
+      armL.rotation.set(-1.75 + Math.sin(timeSec * 3.5) * 0.08, 0, -0.12);
+      armR.rotation.set(-1.75 + Math.sin(timeSec * 3.5 + 0.5) * 0.08, 0, 0.12);
+      if (armL.userData.elbow) armL.userData.elbow.rotation.set(-0.32, 0, 0);
+      if (armR.userData.elbow) armR.userData.elbow.rotation.set(-0.32, 0, 0);
+      break;
+    case "throw": {
+      const th = Math.sin(timeSec * 5.0);
+      torso.rotation.x = th * 0.18;
+      armR.rotation.set(-1.3 - th * 0.9, 0, 0.22);
+      armL.rotation.set(0.25, 0, -0.22);
+      break;
+    }
+    case "reach_burn": {
+      // Shakes hand back quickly after touching hot steel
+      const flinch = Math.sin(timeSec * 18.0) * 0.24;
+      torso.rotation.x = -0.12;
+      armR.rotation.set(-1.35 + flinch, 0, 0.35 + flinch * 0.5);
+      if (armR.userData.elbow) armR.userData.elbow.rotation.set(-0.85, 0, 0);
+      armL.rotation.set(-0.45, 0, -0.25);
+      head.position.x = Math.sin(timeSec * 16) * 0.015;
+      break;
+    }
+    case "carry_plate":
+      armL.rotation.set(-0.92, 0.15, -0.18);
+      armR.rotation.set(-0.92, -0.15, 0.18);
+      if (armL.userData.elbow) armL.userData.elbow.rotation.set(-0.95, 0, 0);
+      if (armR.userData.elbow) armR.userData.elbow.rotation.set(-0.95, 0, 0);
+      break;
+    case "push_heavy": {
+      const s = Math.sin(timeSec * 5.5);
+      torso.rotation.x = 0.26;
+      armL.rotation.set(-1.45, 0, -0.08);
+      armR.rotation.set(-1.45, 0, 0.08);
+      legL.rotation.x = -s * 0.38;
+      legR.rotation.x = s * 0.38;
+      break;
+    }
+    case "wave_panic": {
+      const w = Math.sin(timeSec * 12.0);
+      armL.rotation.set(-2.35, 0, -0.35 + w * 0.32);
+      armR.rotation.set(-2.35, 0, 0.35 - w * 0.32);
+      if (armL.userData.elbow) armL.userData.elbow.rotation.set(-0.45, 0, 0);
+      if (armR.userData.elbow) armR.userData.elbow.rotation.set(-0.45, 0, 0);
+      head.position.x = Math.sin(timeSec * 15) * 0.018;
+      break;
+    }
     case "idle":
     default:
+      head.position.x = 0;
       armL.rotation.z = -0.07 - Math.sin(timeSec * 1.6) * 0.02;
       armR.rotation.z = 0.07 + Math.sin(timeSec * 1.6) * 0.02;
       break;
