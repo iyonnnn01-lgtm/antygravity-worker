@@ -155,8 +155,8 @@ export async function mountDirectorScene(directorJson, { canvas, calloutEl, badg
     if (calloutEl) {
       const c = (directorJson.callouts || []).find((co) => t >= co.t0 && t < co.t1);
       if (c) {
-        const sp = clamp01((t - c.t0) / 0.22);
-        const sc = sp < 0.6 ? (sp / 0.6) * 1.14 : 1.14 - ((sp - 0.6) / 0.4) * 0.14;
+        const sp = clamp01((t - c.t0) / 0.2);
+        const sc = sp < 0.6 ? 0.68 + (sp / 0.6) * 0.44 : 1.12 - ((sp - 0.6) / 0.4) * 0.12;
         calloutEl.textContent = c.text;
         calloutEl.style.transform = `translateX(-50%) rotate(-3deg) scale(${sc.toFixed(3)})`;
         calloutEl.style.display = "block";

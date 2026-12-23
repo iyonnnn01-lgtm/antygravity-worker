@@ -1,0 +1,1012 @@
+import * as THREE from "three";
+import { createToonMaterial, addInkOutline } from "../shaders/toon-outline.js";
+import {
+  createWoodPlankTexture,
+  createContactShadowDecal,
+} from "../shaders/procedural-textures.js";
+import { buildStageArchetype } from "../stages/stage-factory.js";
+import { loadMocapCharacter } from "../rigs/mocap-character.js";
+import {
+  createSprayCanProp,
+  createWeldingTorchProp,
+  createDrillProp,
+  createSardineCanBanner,
+  createPlateWithSteakProp,
+  createFlameCluster,
+  createCartoonSmokePlume,
+} from "../rigs/prop-tools.js";
+import { createCurvedArrow3D, createForceArrow3D } from "../vfx/arrows-and-cones.js";
+import { createParticleEmitter } from "../vfx/toon-particles.js";
+import { renderBadgeElement, drawAnalogGauge } from "../overlays/explainer-hud.js";
+import { evaluateCameraRig } from "../camera-rig.js";
+
+/**
+ * Full 11-beat, 103.81s Indonesian Drum Grill explainer ("drum_pemanggang.wav")
+ * rebuilt on the OPTION 1 Skeletal Mocap Director architecture:
+ * - REAL rigged Xbot.glb skeletal mocap (ZERO stiff Math.sin() arm loops!)
+ * - Animated bending SkinnedMesh ink outlines + crisp 2-band codebruh cel-shading
+ * - Smooth stride-matched actor tracks (NO teleporting between beats!)
+ * - Hand-bone-attached tool props (spray can, torch, drill, level flat plate)
+ * - Fixed Indonesian Whisper captions (merged hyphen splits + typos fixed)
+ * - Smoke plumes capped cleanly below yellow headers + zero callout blink on cut boundaries
+ * - Multi-keyframe continuous in-out-quint camera choreography across ALL 11 beats
+ */
+
+const bootstrap = window.__KIT_BOOTSTRAP || {};
+const spec = bootstrap.spec || { width: 540, height: 960, fps: 30, fps_str: "30", duration: 103.81 };
+const duration = Number(spec.duration) || 103.81;
+const captionCues = Array.isArray(bootstrap.captions) ? bootstrap.captions : [];
+
+const calloutEl = document.getElementById("callout");
+const badgeEl = document.getElementById("badge");
+const captionsEl = document.getElementById("captions");
+const gaugeCanvas = document.getElementById("gauge");
+const gaugeCtx = gaugeCanvas.getContext("2d");
+
+const INK = 0x1a1918;
+
+function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+function easeOutBack(x) {
+  const t = clamp01(x);
+  const c1 = 1.70158;
+  return 1 + (c1 + 1) * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+}
+function easeOutCubic(x) { return 1 - Math.pow(1 - clamp01(x), 3); }
+function easeSmooth(x) { const t = clamp01(x); return t * t * (3 - 2 * t); }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function lerpAngle(a, b, t) {
+  let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return a + d * t;
+}
+
+const renderer = new THREE.WebGLRenderer({
+  canvas: document.getElementById("scene"),
+  antialias: true,
+  powerPreference: "high-performance",
+  preserveDrawingBuffer: true,
+});
+renderer.setPixelRatio(1);
+renderer.setSize(spec.width, spec.height, false);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const camera = new THREE.PerspectiveCamera(40, spec.width / spec.height, 0.1, 180);
+
+// Warm sunlit backyard stage
+const st = buildStageArchetype("backyard", { timeOfDay: "day" });
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(st.skyHex);
+scene.add(st.group);
+
+scene.add(new THREE.HemisphereLight(0xeef6ff, 0xa89274, 1.35));
+const sun = new THREE.DirectionalLight(0xfff5e0, 2.05);
+sun.position.set(6.5, 12.0, 8.0);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 38;
+sun.shadow.camera.left = -9.5;
+sun.shadow.camera.right = 9.5;
+sun.shadow.camera.top = 9.5;
+sun.shadow.camera.bottom = -9.5;
+sun.shadow.bias = -0.0005;
+sun.shadow.normalBias = 0.02;
+scene.add(sun);
+
+const fill = new THREE.DirectionalLight(0xd6ebff, 0.45);
+fill.position.set(-6, 4, 5);
+scene.add(fill);
+
+const GY = st.groundY;
+
+function toonMesh(geo, color, { thickness = 0.026, map = null, bands = 2, castShadow = true, hull = true, creases = false } = {}) {
+  const m = new THREE.Mesh(geo, createToonMaterial({ color: map ? 0xffffff : color, map, bands }));
+  m.receiveShadow = true;
+  return addInkOutline(m, { hull, creases, thickness, color: INK, castShadow });
+}
+
+// String lights across fence posts (sheet 15 signature)
+const cablePts = [];
+for (let i = 0; i <= 12; i++) {
+  const x = -7.5 + i * 1.25;
+  const sag = Math.sin(((i % 4) / 4) * Math.PI) * 0.42;
+  cablePts.push(new THREE.Vector3(x, GY + 4.35 - sag, -4.4));
+}
+const cableCurve = new THREE.CatmullRomCurve3(cablePts);
+scene.add(new THREE.Mesh(new THREE.TubeGeometry(cableCurve, 36, 0.025, 6, false), new THREE.MeshBasicMaterial({ color: 0x262422 })));
+const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfff0a8 });
+for (let i = 1; i < 12; i++) {
+  const pt = cableCurve.getPoint(i / 12);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), bulbMat);
+  bulb.position.copy(pt).add(new THREE.Vector3(0, -0.1, 0));
+  scene.add(bulb);
+}
+
+// Drifting sky clouds
+const clouds = [];
+for (const [cx, cy, cz, sc] of [[-4.5, 6.2, -14, 1.15], [3.5, 6.8, -15, 0.95]]) {
+  const cl = new THREE.Group();
+  for (const [ox, oy, r] of [[-0.8, 0, 0.65], [0, 0.2, 0.85], [0.85, -0.05, 0.62]]) {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    puff.scale.set(1.2, 0.72, 0.8);
+    puff.position.set(ox, oy, 0);
+    cl.add(puff);
+  }
+  cl.position.set(cx, cy, cz);
+  cl.scale.setScalar(sc);
+  scene.add(cl);
+  clouds.push({ cl, baseX: cx });
+}
+
+// =========================================================
+// Fixed Indonesian Transcript (merges hyphen splits like "-apa" -> "apa-apa"!)
+// =========================================================
+const WORD_FIXES = {
+  orang: "arang",
+  melahnya: "membelahnya",
+  sardin: "sarden",
+  terduh: "teduh",
+  rodah: "roda",
+};
+
+const ALL_WORDS = [];
+for (const cue of captionCues) {
+  const rawList = Array.isArray(cue.words) && cue.words.length && typeof cue.words[0] === "object"
+    ? cue.words.map((w) => ({ text: String(w.word || w.text || "").trim(), start: Number(w.start ?? cue.start), end: Number(w.end ?? cue.end) }))
+    : String(cue.text || "").split(/\s+/).filter(Boolean).map((tk, i, arr) => {
+        const dt = (Number(cue.end) - Number(cue.start)) / Math.max(1, arr.length);
+        return { text: tk, start: cue.start + i * dt, end: cue.start + (i + 1) * dt };
+      });
+  for (const w of rawList) {
+    if (!w.text) continue;
+    // Merge Whisper hyphenated continuation tokens (e.g. "apa" + "-apa" => "apa-apa")!
+    if (w.text.startsWith("-") && ALL_WORDS.length > 0) {
+      ALL_WORDS[ALL_WORDS.length - 1].text += w.text;
+      ALL_WORDS[ALL_WORDS.length - 1].end = w.end;
+      continue;
+    }
+    let txt = w.text;
+    const key = txt.toLowerCase().replace(/[^a-z]/g, "");
+    if (WORD_FIXES[key] && !(key === "orang" && w.start < 18.0)) {
+      txt = txt.replace(new RegExp(key, "i"), WORD_FIXES[key]);
+    }
+    ALL_WORDS.push({ text: txt, start: w.start, end: w.end });
+  }
+}
+
+const CAP_CHUNKS = [];
+for (let i = 0; i < ALL_WORDS.length; i += 2) {
+  const a = ALL_WORDS[i];
+  const b = ALL_WORDS[i + 1];
+  const text = (b ? `${a.text} ${b.text}` : a.text).replace(/[,.;:]+$/g, "").trim();
+  if (text) CAP_CHUNKS.push({ start: a.start, end: b ? b.end : a.end, text });
+}
+
+// Verified exact Whisper beat boundaries
+const T_OPEN   = 0.0;
+const T_HINGE  = 9.95;
+const T_LEGS   = 18.75;
+const T_HANDLE = 25.28;
+const T_ASH    = 34.0;
+const T_VENT   = 43.9;
+const T_GRATE  = 54.1;
+const T_WHEEL  = 63.7;
+const T_SHELF  = 73.95;
+const T_THERM  = 80.2;
+const T_WARN   = 93.8;
+
+const BEATS = [
+  { id: "cut",    t0: T_OPEN,   t1: T_HINGE,  callout: "DRUM JADI\nPEMANGGANG!" },
+  { id: "hinge",  t0: T_HINGE,  t1: T_LEGS,   callout: "ENGSEL\nBELAKANG" },
+  { id: "legs",   t0: T_LEGS,   t1: T_HANDLE, callout: "4 KAKI\nPIPA BAJA" },
+  { id: "handle", t0: T_HANDLE, t1: T_ASH,    callout: "PEGANGAN\nKAYU" },
+  { id: "ash",    t0: T_ASH,    t1: T_VENT,   callout: "PENAMPUNG\nABU" },
+  { id: "vent",   t0: T_VENT,   t1: T_GRATE,  callout: "2 LUBANG\nVENTILASI" },
+  { id: "grate",  t0: T_GRATE,  t1: T_WHEEL,  callout: "JERUJI\nPEMANGGANG" },
+  { id: "wheel",  t0: T_WHEEL,  t1: T_SHELF,  callout: "POROS &\nRODA" },
+  { id: "shelf",  t0: T_SHELF,  t1: T_THERM,  callout: "RAK KAYU\nDEPAN" },
+  { id: "therm",  t0: T_THERM,  t1: T_WARN,   callout: "TERMOMETER\nBIMETAL" },
+  { id: "warn",   t0: T_WARN,   t1: duration, callout: "BAHAYA!\nDRUM KIMIA" },
+];
+
+// =========================================================
+// Load REAL Skeletal Mocap Xbot Characters (Hero + 3 Friends!)
+// =========================================================
+const heroChar = await loadMocapCharacter({
+  url: "../assets/characters/Xbot.glb",
+  height: 2.15,
+  colorTint: "#e06443",
+  outlineScale: 0.015,
+});
+scene.add(heroChar.root);
+const heroShadow = createContactShadowDecal({ radiusX: 0.56, radiusZ: 0.44, opacity: 0.34, y: GY + 0.016 });
+scene.add(heroShadow);
+
+// Hand-bone-attached storytelling tools (ride smoothly with REAL mocap wrist!)
+const sprayCan = createSprayCanProp(0x2c333b);
+const torch = createWeldingTorchProp();
+const drill = createDrillProp();
+const handPlate = createPlateWithSteakProp();
+handPlate.scale.setScalar(1.0);
+// Keep tools oriented cleanly relative to Xbot's right hand bone (in cm-scaled local space!)
+const handAnchor = new THREE.Group();
+const invHandScale = 1 / Math.max(0.01, heroChar.root.scale.x);
+handAnchor.scale.setScalar(invHandScale);
+handAnchor.add(sprayCan, torch, drill, handPlate);
+if (heroChar.rightHand) {
+  heroChar.rightHand.add(handAnchor);
+} else {
+  heroChar.root.add(handAnchor);
+}
+
+// 3 Real Skeletal Mocap Friend Clones (for Beat 8 "butuh 3 teman"!)
+const friendChars = [];
+for (let i = 0; i < 3; i++) {
+  const fc = await loadMocapCharacter({
+    url: "../assets/characters/Xbot.glb",
+    height: 1.98,
+    colorTint: ["#4c82b8", "#58997a", "#8d6fb8"][i],
+    outlineScale: 0.015,
+  });
+  fc.root.visible = false;
+  scene.add(fc.root);
+  friendChars.push(fc);
+}
+
+// Smooth declarative actor track (ZERO teleportation between beats!)
+const HERO_TRACKS = [
+  { t0: 0.0,  t1: 3.0,  clip: "walk",      speed: 1.0,  from: [-2.6, 0.25],  to: [-1.25, 0.25], yaw: 1.35 },
+  { t0: 3.0,  t1: 6.6,  clip: "agree",     speed: 1.0,  from: [-1.25, 0.25], to: [-1.25, 0.25], yaw: 1.05 },
+  { t0: 6.6,  t1: 9.95, clip: "idle",      speed: 1.0,  from: [-1.25, 0.25], to: [-1.25, 0.25], yaw: 0.9 },
+  { t0: 9.95, t1: 14.3, clip: "agree",     speed: 1.15, from: [-1.25, 0.25], to: [-1.15, -0.3], yaw: 1.15 },
+  { t0: 14.3, t1: 18.75,clip: "idle",      speed: 1.0,  from: [-1.15, -0.3], to: [-1.45, 0.0],  yaw: 0.85 },
+  { t0: 18.75,t1: 21.2, clip: "headShake", speed: 1.2,  from: [-1.45, 0.0],  to: [-1.8, 0.15],  yaw: 0.95 },
+  { t0: 21.2, t1: 25.28,clip: "walk",      speed: 0.85, from: [-1.8, 0.15],  to: [-1.15, 0.1],  yaw: 1.25 },
+  { t0: 25.28,t1: 29.6, clip: "sad_pose",  speed: 1.1,  from: [-1.15, 0.1],  to: [-1.45, 0.18], yaw: 0.9 },
+  { t0: 29.6, t1: 34.0, clip: "agree",     speed: 1.0,  from: [-1.45, 0.18], to: [-1.45, 0.18], yaw: 0.85 },
+  { t0: 34.0, t1: 43.9, clip: "agree",     speed: 0.9,  from: [-1.45, 0.18], to: [-1.5, 0.1],   yaw: 0.85 },
+  { t0: 43.9, t1: 54.1, clip: "idle",      speed: 1.0,  from: [-1.5, 0.1],   to: [-1.5, 0.1],   yaw: 0.8 },
+  { t0: 54.1, t1: 57.3, clip: "headShake", speed: 1.2,  from: [-1.5, 0.1],   to: [-1.5, 0.1],   yaw: 0.9 },
+  { t0: 57.3, t1: 63.7, clip: "agree",     speed: 1.1,  from: [-1.5, 0.1],   to: [-1.15, 0.15], yaw: 1.2 },
+  { t0: 63.7, t1: 68.0, clip: "sneak_pose",speed: 1.0,  from: [-1.15, 0.15], to: [-1.15, 0.15], yaw: 1.3 },
+  { t0: 68.0, t1: 73.95,clip: "walk",      speed: 1.05, from: [-1.15, 0.15], to: [0.2, 0.15],   yaw: 1.45 },
+  { t0: 73.95,t1: 78.4, clip: "walk",      speed: 0.9,  from: [0.2, 0.15],   to: [-1.1, 0.35],  yaw: 1.15 },
+  { t0: 78.4, t1: 80.2, clip: "agree",     speed: 1.0,  from: [-1.1, 0.35],  to: [-1.1, 0.35],  yaw: 0.95 },
+  { t0: 80.2, t1: 85.7, clip: "headShake", speed: 1.0,  from: [-1.1, 0.35],  to: [-1.35, 0.2],  yaw: 0.85 },
+  { t0: 85.7, t1: 88.2, clip: "agree",     speed: 1.1,  from: [-1.35, 0.2],  to: [-0.95, 0.28], yaw: 1.25 },
+  { t0: 88.2, t1: 93.8, clip: "walk",      speed: 0.85, from: [-0.95, 0.28], to: [0.25, -0.95], yaw: 0.12 },
+  { t0: 93.8, t1: 103.81,clip: "headShake",speed: 1.35, from: [0.25, -0.95], to: [-1.55, 0.15], yaw: 0.72 },
+];
+
+// =========================================================
+// Backyard Props & Progressive Drum Grill
+// =========================================================
+const woodTex = createWoodPlankTexture({ base: "#c89d70", seam: "#5c4331", planks: 3, repeatX: 2, repeatY: 1, seed: 15 });
+const picnic = new THREE.Group();
+const pTop = toonMesh(new THREE.BoxGeometry(3.2, 0.16, 1.5), 0xffffff, { map: woodTex, thickness: 0.018 });
+pTop.position.set(0, 1.12, 0);
+const pBench = toonMesh(new THREE.BoxGeometry(3.2, 0.12, 0.45), 0xffffff, { map: woodTex, thickness: 0.018 });
+pBench.position.set(0, 0.62, 0.96);
+for (const lx of [-1.15, 1.15]) {
+  const leg = toonMesh(new THREE.BoxGeometry(0.18, 1.15, 0.18), 0x9b7049, { thickness: 0.025 });
+  leg.position.set(lx, 0.56, 0);
+  picnic.add(leg);
+}
+picnic.add(pTop, pBench);
+picnic.position.set(-4.35, GY, -2.85);
+picnic.rotation.y = 0.4;
+scene.add(picnic);
+
+const sardenBanner = createSardineCanBanner();
+sardenBanner.position.set(0.35, GY + 3.4, -3.95);
+sardenBanner.visible = false;
+scene.add(sardenBanner);
+
+const cooler = toonMesh(new THREE.BoxGeometry(1.05, 0.72, 0.68), 0x3b8c9a, { thickness: 0.028 });
+const coolerLid = toonMesh(new THREE.BoxGeometry(1.1, 0.14, 0.72), 0xf4f0e6, { thickness: 0.025 });
+coolerLid.position.y = 0.42;
+cooler.add(coolerLid);
+cooler.position.set(-2.45, GY + 0.36, -3.55);
+scene.add(cooler);
+
+const scorch = new THREE.Mesh(new THREE.CircleGeometry(1.5, 22), createToonMaterial({ color: 0x6b4b2f, bands: 2, doubleSide: true }));
+scorch.rotation.x = -Math.PI / 2;
+scorch.scale.set(1.3, 0.85, 1);
+scorch.position.set(0.35, GY + 0.014, 0.0);
+scorch.visible = false;
+scene.add(scorch);
+
+const grassFlames = createFlameCluster({ count: 5, spreadX: 0.95, height: 0.85 });
+grassFlames.position.set(0.35, GY + 0.02, 0.25);
+grassFlames.visible = false;
+scene.add(grassFlames);
+
+const grillRoot = new THREE.Group();
+grillRoot.position.set(0.55, GY, 0.0);
+scene.add(grillRoot);
+grillRoot.add(createContactShadowDecal({ radiusX: 1.55, radiusZ: 0.85, opacity: 0.34, y: 0.018 }));
+
+const drumBody = new THREE.Group();
+grillRoot.add(drumBody);
+
+const DRUM_R = 0.64;
+const DRUM_LEN = 2.05;
+const STEEL_RAW = 0x5b7ea1;
+const STEEL_BLACK = 0x2c333b;
+
+const bottomMat = createToonMaterial({ color: STEEL_BLACK, bands: 2, doubleSide: true });
+const bottomGeo = new THREE.CylinderGeometry(DRUM_R, DRUM_R, DRUM_LEN, 28, 1, true, Math.PI, Math.PI);
+bottomGeo.rotateZ(Math.PI / 2);
+const bottomShell = new THREE.Mesh(bottomGeo, bottomMat);
+bottomShell.castShadow = true;
+bottomShell.receiveShadow = true;
+addInkOutline(bottomShell, { hull: true, thickness: 0.022, color: INK, castShadow: true });
+drumBody.add(bottomShell);
+for (const side of [-1, 1]) {
+  const cap = new THREE.Mesh(new THREE.CircleGeometry(DRUM_R, 24, Math.PI, Math.PI), bottomMat);
+  cap.position.x = side * (DRUM_LEN / 2);
+  cap.rotation.y = side === 1 ? Math.PI / 2 : -Math.PI / 2;
+  drumBody.add(cap);
+}
+const ribMat = createToonMaterial({ color: 0x3b434d, bands: 2 });
+for (const rx of [-0.52, 0.0, 0.52]) {
+  const ribGeo = new THREE.TorusGeometry(DRUM_R + 0.015, 0.028, 8, 28, Math.PI);
+  ribGeo.rotateY(Math.PI / 2);
+  ribGeo.rotateX(Math.PI);
+  const rib = new THREE.Mesh(ribGeo, ribMat);
+  rib.position.x = rx;
+  drumBody.add(rib);
+}
+
+const lidPivot = new THREE.Group();
+lidPivot.position.set(0, 0, -DRUM_R);
+drumBody.add(lidPivot);
+const lidMat = createToonMaterial({ color: STEEL_BLACK, bands: 2, doubleSide: true });
+const lidGeo = new THREE.CylinderGeometry(DRUM_R, DRUM_R, DRUM_LEN, 28, 1, true, 0, Math.PI);
+lidGeo.rotateZ(Math.PI / 2);
+const lidShell = new THREE.Mesh(lidGeo, lidMat);
+lidShell.position.set(0, 0, DRUM_R);
+lidShell.castShadow = true;
+addInkOutline(lidShell, { hull: true, thickness: 0.022, color: INK, castShadow: true });
+lidPivot.add(lidShell);
+for (const side of [-1, 1]) {
+  const cap = new THREE.Mesh(new THREE.CircleGeometry(DRUM_R, 24, 0, Math.PI), lidMat);
+  cap.position.set(side * (DRUM_LEN / 2), 0, DRUM_R);
+  cap.rotation.y = side === 1 ? Math.PI / 2 : -Math.PI / 2;
+  lidPivot.add(cap);
+}
+
+const handleGroup = new THREE.Group();
+const hBar = toonMesh(new THREE.CylinderGeometry(0.055, 0.055, 0.9, 12), 0xc89968, { thickness: 0.04 });
+hBar.rotation.z = Math.PI / 2;
+hBar.position.set(0, 0.14, 0.16);
+for (const bx of [-0.34, 0.34]) {
+  const br = toonMesh(new THREE.BoxGeometry(0.06, 0.16, 0.18), 0x8e99a6, { thickness: 0.04 });
+  br.position.set(bx, 0.07, 0.08);
+  handleGroup.add(br);
+}
+handleGroup.add(hBar);
+handleGroup.position.set(0, 0.02, DRUM_R * 2 - 0.02);
+handleGroup.visible = false;
+lidPivot.add(handleGroup);
+
+const hingesGroup = new THREE.Group();
+const hingeEls = [];
+for (const hx of [-0.58, 0.58]) {
+  const hp = toonMesh(new THREE.BoxGeometry(0.22, 0.28, 0.1), 0xb8c3cf, { thickness: 0.04 });
+  hp.position.set(hx, 0, -DRUM_R - 0.04);
+  hingesGroup.add(hp);
+  hingeEls.push(hp);
+}
+hingesGroup.visible = false;
+drumBody.add(hingesGroup);
+
+const legsGroup = new THREE.Group();
+const legHeight = 1.48;
+const legEls = [];
+for (const [lx, lz, rx, rz] of [
+  [-0.78, -0.44, -0.1, 0.08], [0.78, -0.44, -0.1, -0.08],
+  [-0.78, 0.44, 0.1, 0.08],   [0.78, 0.44, 0.1, -0.08],
+]) {
+  const leg = toonMesh(new THREE.CylinderGeometry(0.056, 0.052, legHeight, 10), 0x5c6670, { thickness: 0.04 });
+  leg.position.set(lx, legHeight / 2, lz);
+  leg.rotation.set(rx, 0, rz);
+  legsGroup.add(leg);
+  legEls.push(leg);
+}
+legsGroup.visible = false;
+grillRoot.add(legsGroup);
+
+const coalsGroup = new THREE.Group();
+const coalEls = [];
+for (let i = 0; i < 24; i++) {
+  const cx = -0.78 + (i % 8) * 0.22;
+  const cz = -0.26 + Math.floor(i / 8) * 0.24;
+  const cMat = createToonMaterial({ color: i % 3 === 0 ? 0xf27d1a : 0xd94b1e, bands: 2 });
+  const c = addInkOutline(new THREE.Mesh(new THREE.DodecahedronGeometry(0.095 + (i % 3) * 0.018, 0), cMat), { hull: true, thickness: 0.032, color: INK, castShadow: false });
+  c.position.set(cx, -0.22 + (i % 2) * 0.04, cz);
+  coalsGroup.add(c);
+  coalEls.push({ c, baseCol: i % 3 === 0 ? 0xf27d1a : 0xd94b1e });
+}
+coalsGroup.visible = false;
+drumBody.add(coalsGroup);
+
+const grillFlames = createFlameCluster({ count: 6, spreadX: 0.72, height: 0.72 });
+grillFlames.position.set(0, -0.14, 0);
+grillFlames.visible = false;
+drumBody.add(grillFlames);
+
+const ashBucket = new THREE.Group();
+ashBucket.add(toonMesh(new THREE.CylinderGeometry(0.28, 0.22, 0.48, 14), 0xaeb6bf, { thickness: 0.032 }));
+for (const bx of [-0.26, 0.26]) {
+  const strap = toonMesh(new THREE.BoxGeometry(0.042, 0.36, 0.042), 0x6f7882, { thickness: 0.04 });
+  strap.position.set(bx, 0.32, 0);
+  ashBucket.add(strap);
+}
+ashBucket.position.set(0, -DRUM_R - 0.36, 0);
+ashBucket.visible = false;
+drumBody.add(ashBucket);
+
+const fallingAsh = createParticleEmitter("smoke_puff", { color: 0x8b8f96, count: 14, size: 0.06, rise: -0.6, spread: 0.14, lifetime: 0.9, outline: false });
+fallingAsh.position.set(0, -DRUM_R + 0.06, 0);
+fallingAsh.visible = false;
+drumBody.add(fallingAsh);
+
+function makeDamperVent(radius = 0.2) {
+  const vg = new THREE.Group();
+  const base = toonMesh(new THREE.CylinderGeometry(radius, radius, 0.045, 18), 0x1b1e23, { thickness: 0.03, castShadow: false });
+  base.rotation.x = Math.PI / 2;
+  const disc = new THREE.Group();
+  const ring = toonMesh(new THREE.CylinderGeometry(radius * 0.94, radius * 0.94, 0.06, 18), 0xc4ccd6, { thickness: 0.03, castShadow: false });
+  ring.rotation.x = Math.PI / 2;
+  disc.add(ring);
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2;
+    const slot = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.44, radius * 0.16, 0.085), new THREE.MeshBasicMaterial({ color: 0x1b1e23 }));
+    slot.position.set(Math.cos(a) * radius * 0.46, Math.sin(a) * radius * 0.46, 0.01);
+    slot.rotation.z = a;
+    disc.add(slot);
+  }
+  vg.add(base, disc);
+  vg.userData.disc = disc;
+  return vg;
+}
+const bottomVent = makeDamperVent(0.2);
+bottomVent.position.set(DRUM_LEN / 2 + 0.03, -0.2, 0.14);
+bottomVent.rotation.y = Math.PI / 2;
+bottomVent.visible = false;
+drumBody.add(bottomVent);
+
+const topVent = makeDamperVent(0.2);
+topVent.position.set(0.56, 0.56, DRUM_R + 0.24);
+topVent.rotation.x = -0.65;
+topVent.visible = false;
+lidPivot.add(topVent);
+
+const airInArrow = createForceArrow3D({ from: [2.15, 0.95, 0.14], to: [1.18, 1.35, 0.14], color: 0x4ba0d4, shaftRadius: 0.06 });
+const airOutArrow = createCurvedArrow3D({ radius: 0.52, arcAngle: Math.PI * 1.1, direction: "ccw", color: 0xe87b35, tube: 0.048 });
+airOutArrow.position.set(0.56, 2.52, -0.1);
+airInArrow.visible = false;
+airOutArrow.visible = false;
+grillRoot.add(airInArrow, airOutArrow);
+
+const grateGroup = new THREE.Group();
+const rodEls = [];
+for (let i = -5; i <= 5; i++) {
+  const rod = toonMesh(new THREE.CylinderGeometry(0.019, 0.019, DRUM_LEN - 0.12, 8), 0xd5dce4, { thickness: 0.05, castShadow: false });
+  rod.rotation.z = Math.PI / 2;
+  rod.position.set(0, 0.04, i * 0.1);
+  grateGroup.add(rod);
+  rodEls.push(rod);
+}
+grateGroup.visible = false;
+drumBody.add(grateGroup);
+
+function makeSteak(color = 0xa84234) {
+  const s = new THREE.Group();
+  const mat = createToonMaterial({ color, bands: 2 });
+  const meat = addInkOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.09, 12), mat), { hull: true, thickness: 0.035, color: INK });
+  meat.scale.set(1.25, 1, 0.78);
+  const bone = toonMesh(new THREE.CylinderGeometry(0.04, 0.04, 0.1, 8), 0xf4eee2, { thickness: 0.04, castShadow: false });
+  bone.position.set(-0.08, 0.01, 0);
+  s.add(meat, bone);
+  s.userData.meatMat = mat;
+  return s;
+}
+const heroSteak = makeSteak(0xa84234);
+heroSteak.visible = false;
+scene.add(heroSteak);
+
+const grateSteaks = new THREE.Group();
+for (const [sx, sz] of [[-0.45, 0.05], [0.18, -0.04], [0.62, 0.08]]) {
+  const sk = makeSteak(0x7d3a24);
+  sk.scale.setScalar(0.84);
+  sk.position.set(sx, 0.11, sz);
+  grateSteaks.add(sk);
+}
+grateSteaks.visible = false;
+drumBody.add(grateSteaks);
+
+const wheelsGroup = new THREE.Group();
+const wheelSpinners = [];
+const axle = toonMesh(new THREE.CylinderGeometry(0.042, 0.042, 1.18, 10), 0x8e99a6, { thickness: 0.035 });
+axle.rotation.x = Math.PI / 2;
+axle.position.set(0.86, 0.34, 0);
+wheelsGroup.add(axle);
+for (const wz of [-0.58, 0.58]) {
+  const wp = new THREE.Group();
+  wp.position.set(0.86, 0.34, wz);
+  wp.add(toonMesh(new THREE.TorusGeometry(0.28, 0.085, 10, 22), 0x262a2e, { thickness: 0.03 }));
+  const hub = toonMesh(new THREE.CylinderGeometry(0.18, 0.18, 0.09, 14), 0xcc3e2b, { thickness: 0.03 });
+  hub.rotation.x = Math.PI / 2;
+  wp.add(hub, toonMesh(new THREE.BoxGeometry(0.26, 0.04, 0.1), 0x262a2e, { thickness: 0.03, castShadow: false }));
+  wheelsGroup.add(wp);
+  wheelSpinners.push(wp);
+}
+wheelsGroup.visible = false;
+grillRoot.add(wheelsGroup);
+
+const shelfPivot = new THREE.Group();
+shelfPivot.position.set(0, -0.04, DRUM_R);
+const shelfBoard = toonMesh(new THREE.BoxGeometry(1.75, 0.09, 0.65), 0xffffff, { map: woodTex, thickness: 0.025 });
+shelfBoard.position.set(0, 0, 0.35);
+const shelfPlate = createPlateWithSteakProp();
+shelfPlate.position.set(-0.32, 0.07, 0.36);
+shelfPlate.visible = false;
+shelfPivot.add(shelfBoard, shelfPlate);
+shelfPivot.visible = false;
+drumBody.add(shelfPivot);
+
+const thermProbe = new THREE.Group();
+const bezel = toonMesh(new THREE.CylinderGeometry(0.22, 0.22, 0.08, 20), 0xd8dee6, { thickness: 0.035 });
+bezel.rotation.x = Math.PI / 2;
+const face = new THREE.Mesh(new THREE.CircleGeometry(0.18, 18), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
+face.position.z = 0.045;
+const needle = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.14, 0.01), new THREE.MeshBasicMaterial({ color: 0xd93829 }));
+needle.position.set(0, 0.04, 0.05);
+thermProbe.add(bezel, face, needle);
+thermProbe.position.set(-0.18, 0.5, DRUM_R + 0.44);
+thermProbe.rotation.x = -0.58;
+thermProbe.visible = false;
+lidPivot.add(thermProbe);
+
+// Crisp front-facing hazard drum
+const hazardGroup = new THREE.Group();
+const hDrum = toonMesh(new THREE.CylinderGeometry(0.62, 0.62, 1.56, 22), 0xe2b62a, { thickness: 0.028 });
+hDrum.position.y = 0.78;
+hazardGroup.add(hDrum);
+for (const ry of [0.32, 0.78, 1.26]) {
+  const hr = new THREE.Mesh(new THREE.TorusGeometry(0.635, 0.028, 8, 24), createToonMaterial({ color: 0xb8901e, bands: 2 }));
+  hr.rotation.x = Math.PI / 2;
+  hr.position.y = ry;
+  hazardGroup.add(hr);
+}
+const hLabelCv = document.createElement("canvas");
+hLabelCv.width = 512; hLabelCv.height = 384;
+const hCtx = hLabelCv.getContext("2d");
+hCtx.fillStyle = "#facc15"; hCtx.fillRect(0, 0, 512, 384);
+hCtx.strokeStyle = "#1a1918"; hCtx.lineWidth = 22; hCtx.strokeRect(18, 18, 476, 348);
+hCtx.fillStyle = "#dc2626"; hCtx.font = "800 96px Inter, sans-serif"; hCtx.textAlign = "center"; hCtx.fillText("⚠", 256, 128);
+hCtx.fillStyle = "#1a1918"; hCtx.font = "800 72px Inter, sans-serif"; hCtx.fillText("KIMIA", 256, 232); hCtx.fillText("RACUN", 256, 316);
+const hLabelTex = new THREE.CanvasTexture(hLabelCv);
+hLabelTex.colorSpace = THREE.SRGBColorSpace;
+const hPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.68), new THREE.MeshBasicMaterial({ map: hLabelTex }));
+hPlate.position.set(0.08, 0.86, 0.64);
+hPlate.rotation.y = 0.25;
+hazardGroup.add(hPlate);
+hazardGroup.position.set(0.55, GY, 0.05);
+hazardGroup.visible = false;
+scene.add(hazardGroup);
+
+// Compact smoke plumes so yellow callout headers stay 100% readable!
+const smokePlume = createCartoonSmokePlume({ color: 0xd4d8de, count: 8, seed: 11, scale: 0.72 });
+smokePlume.position.set(0.55, GY + 1.95, -0.05);
+smokePlume.visible = false;
+scene.add(smokePlume);
+
+const toxicPlume = createCartoonSmokePlume({ color: 0x6ba84a, count: 9, seed: 77, scale: 0.8 });
+toxicPlume.position.set(0.55, GY + 1.55, 0.05);
+toxicPlume.visible = false;
+scene.add(toxicPlume);
+
+const sparks = createParticleEmitter("weld_sparks", { seed: 99, count: 22, size: 0.065, spread: 0.85, rise: -0.9, lifetime: 0.55 });
+sparks.position.set(0.55, GY + 1.4, 0.25);
+sparks.visible = false;
+scene.add(sparks);
+
+// =========================================================
+// HUD (ZERO blink at t === t0!)
+// =========================================================
+function popCallout(text, ageSec) {
+  if (!text) { calloutEl.style.display = "none"; return; }
+  const sp = clamp01(ageSec / 0.2);
+  const sc = sp < 0.6 ? 0.68 + (sp / 0.6) * 0.44 : 1.12 - ((sp - 0.6) / 0.4) * 0.12;
+  calloutEl.textContent = text;
+  calloutEl.style.transform = `translateX(-50%) rotate(-3deg) scale(${sc.toFixed(3)})`;
+  calloutEl.style.display = "block";
+}
+
+function drawThermometerOverlay(value01) {
+  gaugeCanvas.style.display = "block";
+  gaugeCtx.clearRect(0, 0, gaugeCanvas.width, gaugeCanvas.height);
+  drawAnalogGauge(gaugeCtx, { x: 160, y: 160, radius: 112, value: value01, label: "°C" });
+  gaugeCtx.save();
+  gaugeCtx.translate(160, 160);
+  gaugeCtx.strokeStyle = "#d95b2b";
+  gaugeCtx.lineWidth = 6;
+  gaugeCtx.beginPath();
+  const twist = (value01 - 0.5) * 1.3;
+  for (let i = 0; i <= 48; i++) {
+    const a = i * 0.34 + twist;
+    const r = 6 + i * 0.82;
+    const px = Math.cos(a) * r;
+    const py = Math.sin(a) * r;
+    if (i === 0) gaugeCtx.moveTo(px, py);
+    else gaugeCtx.lineTo(px, py);
+  }
+  gaugeCtx.stroke();
+  gaugeCtx.restore();
+}
+
+function setActiveTool(name) {
+  sprayCan.visible = name === "spray";
+  torch.visible = name === "torch";
+  drill.visible = name === "drill";
+  handPlate.visible = name === "plate";
+}
+
+// =========================================================
+// Master Deterministic Render Frame Function (Mocap + Spline Camera!)
+// =========================================================
+window.__renderAt = function (timeSec) {
+  const t = Math.max(0, Math.min(duration, timeSec));
+  for (const c of clouds) c.cl.position.x = c.baseX + Math.sin(t * 0.08) * 1.4;
+
+  const beatIdx = Math.max(0, BEATS.findIndex((b) => t >= b.t0 && t < b.t1));
+  const beat = BEATS[beatIdx] || BEATS[BEATS.length - 1];
+  const bt = t - beat.t0;
+  const bdur = Math.max(0.5, beat.t1 - beat.t0);
+
+  const cue = CAP_CHUNKS.find((c) => t >= c.start && t <= c.end);
+  captionsEl.textContent = cue ? cue.text : "";
+
+  // Reset per-frame transient states & scales (100% deterministic for 20 shards!)
+  gaugeCanvas.style.display = "none";
+  badgeEl.style.display = "none";
+  setActiveTool("");
+  heroSteak.visible = false;
+  heroSteak.userData.meatMat.color.setHex(0xa84234);
+  sardenBanner.visible = false;
+  grassFlames.visible = false;
+  grillFlames.visible = false;
+  fallingAsh.visible = false;
+  smokePlume.visible = false;
+  toxicPlume.visible = false;
+  sparks.visible = false;
+  airInArrow.visible = false;
+  airOutArrow.visible = false;
+  hazardGroup.visible = false;
+  grillRoot.visible = true;
+  grillRoot.position.x = 0.55;
+  lidPivot.position.set(0, 0, -DRUM_R);
+  lidPivot.rotation.set(0, 0, 0);
+  hingeEls.forEach((h) => h.scale.setScalar(1));
+  legEls.forEach((l) => l.scale.set(1, 1, 1));
+  handleGroup.scale.setScalar(1);
+  ashBucket.scale.setScalar(1);
+  bottomVent.scale.setScalar(1);
+  topVent.scale.setScalar(1);
+  rodEls.forEach((r) => r.scale.set(1, 1, 1));
+  wheelsGroup.scale.setScalar(1);
+  shelfPivot.rotation.x = 0;
+  shelfPlate.scale.setScalar(1);
+  for (const fc of friendChars) fc.root.visible = false;
+  for (const ce of coalEls) ce.c.material.color.setHex(ce.baseCol);
+
+  // Progressive assembly visibility
+  hingesGroup.visible = t >= T_HINGE + 4.4;
+  legsGroup.visible = t >= T_LEGS + 2.4;
+  handleGroup.visible = t >= T_HANDLE + 4.4;
+  ashBucket.visible = t >= T_ASH + 4.8;
+  bottomVent.visible = t >= T_VENT + 3.6;
+  topVent.visible = t >= T_VENT + 3.6;
+  grateGroup.visible = t >= T_GRATE + 3.2;
+  grateSteaks.visible = t >= T_GRATE + 6.2;
+  wheelsGroup.visible = t >= T_WHEEL + 4.2;
+  shelfPivot.visible = t >= T_SHELF + 2.2;
+  shelfPlate.visible = t >= T_SHELF + 4.4;
+  thermProbe.visible = t >= T_THERM + 7.2;
+  coalsGroup.visible = t >= T_LEGS;
+  scorch.visible = t >= T_LEGS + 1.0;
+
+  const legLift = t >= T_LEGS + 2.4 ? easeOutBack(clamp01((t - (T_LEGS + 2.4)) / 0.9)) : 0;
+  drumBody.position.y = DRUM_R + legLift * legHeight;
+
+  const paintMix = beat.id === "cut" ? clamp01((bt - 0.5) / 2.2) : 1;
+  const drumColor = new THREE.Color(STEEL_RAW).lerp(new THREE.Color(STEEL_BLACK), paintMix);
+  bottomMat.color.copy(drumColor);
+  lidMat.color.copy(drumColor);
+
+  // Drive REAL skeletal mocap Xbot hero smoothly from HERO_TRACKS (ZERO teleport!)
+  let tIdx = HERO_TRACKS.findIndex((tr) => t >= tr.t0 && t < tr.t1);
+  if (tIdx === -1) tIdx = t < HERO_TRACKS[0].t0 ? 0 : HERO_TRACKS.length - 1;
+  const tr = HERO_TRACKS[tIdx];
+  const prevTr = tIdx > 0 ? HERO_TRACKS[tIdx - 1] : null;
+  const tu = easeSmooth((t - tr.t0) / Math.max(0.05, tr.t1 - tr.t0));
+  const hx = lerp(tr.from[0], tr.to[0], tu);
+  const hz = lerp(tr.from[1], tr.to[1], tu);
+  heroChar.root.position.set(hx, GY, hz);
+  heroShadow.position.set(hx, GY + 0.016, hz);
+  const pyaw = prevTr ? prevTr.yaw : tr.yaw;
+  heroChar.root.rotation.y = lerpAngle(pyaw, tr.yaw, easeSmooth(clamp01((t - tr.t0) / 0.45)));
+  const blend = prevTr ? easeSmooth(clamp01((t - tr.t0) / 0.38)) : 1.0;
+  heroChar.evaluateAnimation(t, {
+    clip: tr.clip,
+    prevClip: prevTr ? prevTr.clip : null,
+    blend,
+    speed: tr.speed,
+    clipStart: tr.t0,
+  });
+
+  // Beat-specific props, VFX, and multi-keyframe continuous camera splines
+  let lidAngle = -1.6;
+  let camKeyframes = [];
+
+  switch (beat.id) {
+    case "cut": {
+      if (bt < 3.0) {
+        setActiveTool("spray");
+        lidAngle = 0;
+      } else if (bt < 6.6) {
+        const bu = clamp01((bt - 4.4) / 2.0);
+        if (bu > 0) {
+          heroSteak.visible = true;
+          heroSteak.position.set(lerp(-0.8, 1.35, bu), GY + DRUM_R * 2 + 0.1 + Math.abs(Math.sin(bu * Math.PI * 2.5)) * (1.2 - bu * 0.4), 0.25);
+          heroSteak.rotation.z = bu * 7.2;
+          renderBadgeElement(badgeEl, "red_x", { xPercent: 58, yPercent: 34, ageSec: bt - 4.4 });
+        }
+        lidAngle = 0;
+      } else {
+        sardenBanner.visible = true;
+        sardenBanner.scale.setScalar(easeOutBack(clamp01((bt - 6.6) / 0.45)));
+        lidAngle = -easeOutCubic(clamp01((bt - 7.1) / 1.1)) * 1.55;
+      }
+      camKeyframes = [
+        { t: 0.0, pos: [4.2, 4.4, 11.4], lookAt: [-0.25, GY + 1.15, 0], fov: 40, ease: "linear" },
+        { t: 0.45, pos: [2.6, 3.8, 10.2], lookAt: [0.0, GY + 1.3, 0], fov: 40, ease: "in-out-quint" },
+        { t: 1.0, pos: [3.4, 4.0, 10.6], lookAt: [0.0, GY + 1.45, -0.2], fov: 39, ease: "in-out-quint" },
+      ];
+      break;
+    }
+    case "hinge": {
+      if (bt < 4.4) {
+        const fall = clamp01((bt - 2.6) / 1.2);
+        lidAngle = -1.52 - fall * 1.65;
+        lidPivot.position.y = -fall * 0.25;
+        lidPivot.position.z = -DRUM_R - fall * 0.55;
+        if (bt > 2.8) renderBadgeElement(badgeEl, "alert", { xPercent: 58, yPercent: 34, ageSec: bt - 2.8 });
+      } else {
+        const hp = easeOutBack(clamp01((bt - 4.4) / 0.6));
+        hingeEls.forEach((h) => h.scale.setScalar(hp));
+        lidAngle = lerp(-2.2, -1.6, easeOutBack(clamp01((bt - 4.8) / 0.8)));
+      }
+      camKeyframes = [
+        { t: 0.0, pos: [3.4, 4.0, 10.6], lookAt: [0.0, GY + 1.2, -0.2], fov: 39, ease: "linear" },
+        { t: 0.55, pos: [5.5, 3.5, 7.6], lookAt: [0.35, GY + 1.0, -0.55], fov: 39, ease: "in-out-quint" },
+        { t: 1.0, pos: [4.2, 3.6, 9.6], lookAt: [0.2, GY + 1.15, -0.3], fov: 39, ease: "in-out-quint" },
+      ];
+      break;
+    }
+    case "legs": {
+      grassFlames.visible = bt > 0.6 && bt < 3.6;
+      grassFlames.userData.update(t, 1.0);
+      grillFlames.visible = bt > 0.3;
+      grillFlames.userData.update(t, 0.85);
+      smokePlume.visible = true;
+      smokePlume.userData.update(t, 0.55);
+      if (bt >= 2.4) {
+        setActiveTool("torch");
+        sparks.visible = true;
+        sparks.userData.update(bt);
+        legEls.forEach((leg, i) => leg.scale.set(1, Math.max(0.01, easeOutBack(clamp01((bt - (2.4 + i * 0.45)) / 0.45))), 1));
+      }
+      camKeyframes = [
+        { t: 0.0, pos: [4.2, 3.6, 9.6], lookAt: [0.2, GY + 1.15, -0.3], fov: 39, ease: "linear" },
+        { t: 0.5, pos: [4.8, 2.9, 10.6], lookAt: [0.25, GY + 1.25, 0], fov: 40, ease: "in-out-quint" },
+        { t: 1.0, pos: [3.6, 4.0, 11.0], lookAt: [0.1, GY + 1.65, 0], fov: 39, ease: "in-out-quint" },
+      ];
+      break;
+    }
+    case "handle": {
+      const heatPulse = bt < 4.4 ? 0.55 + 0.45 * Math.sin(bt * 10) : 0;
+      lidMat.color.lerp(new THREE.Color(0xc93b24), heatPulse * 0.72);
+      grillFlames.visible = true;
+      grillFlames.userData.update(t, 0.7);
+      lidAngle = bt < 4.4 ? -0.18 : -easeOutBack(clamp01((bt - 5.2) / 0.9)) * 1.45;
+      if (bt < 4.4) renderBadgeElement(badgeEl, "alert", { xPercent: 56, yPercent: 34, ageSec: bt });
+      else handleGroup.scale.setScalar(easeOutBack(clamp01((bt - 4.4) / 0.55)));
+      camKeyframes = [
+        { t: 0.0, pos: [3.6, 4.0, 11.0], lookAt: [0.1, GY + 1.65, 0], fov: 39, ease: "linear" },
+        { t: 0.48, pos: [2.0, 3.5, 8.6], lookAt: [0.25, GY + 2.0, 0.35], fov: 39, ease: "in-out-quint" },
+        { t: 1.0, pos: [3.6, 4.1, 10.4], lookAt: [0.15, GY + 1.85, 0.15], fov: 39, ease: "in-out-quint" },
+      ];
+      break;
+    }
+    case "ash": {
+      const choke = bt < 4.8 ? clamp01(bt / 3.0) : clamp01(1 - (bt - 4.8) / 2.0);
+      for (const ce of coalEls) ce.c.material.color.lerp(new THREE.Color(0x767a80), choke * 0.85);
+      smokePlume.visible = true;
+      smokePlume.userData.update(t, 0.35);
+      if (bt >= 4.8) {
+        ashBucket.scale.setScalar(easeOutBack(clamp01((bt - 4.8) / 0.55)));
+        fallingAsh.visible = true;
+        fallingAsh.userData.update(t);
+      }
+      camKeyframes = [
+        { t: 0.0, pos: [3.6, 4.1, 10.4], lookAt: [0.15, GY + 1.85, 0.15], fov: 39, ease: "linear" },
+        { t: 0.52, pos: [3.8, 1.5, 7.8], lookAt: [0.45, GY + 1.0, 0], fov: 40, ease: "in-out-quint" },
+        { t: 1.0, pos: [3.0, 2.4, 9.2], lookAt: [0.4, GY + 1.35, 0], fov: 39, ease: "in-out-quint" },
+      ];
+      break;
+    }
+    case "vent": {
+      lidAngle = -0.02;
+      const openF = bt < 3.6 ? 0 : easeOutCubic(clamp01((bt - 3.6) / 1.5));
+      grillFlames.visible = openF > 0.1;
+      grillFlames.userData.update(t, openF * 0.9);
+      smokePlume.visible = true;
+      smokePlume.userData.update(t, 0.35 + openF * 0.35);
+      if (bt >= 3.6) {
+        const sc = easeOutBack(clamp01((bt - 3.6) / 0.5));
+        bottomVent.scale.setScalar(sc); topVent.scale.setScalar(sc);
+        bottomVent.userData.disc.rotation.z = bt * 1.6;
+        topVent.userData.disc.rotation.z = -bt * 1.6;
+        airInArrow.visible = true; airOutArrow.visible = true;
+        airOutArrow.userData.update(t, 1.8);
+      }
+      camKeyframes = [
+        { t: 0.0, pos: [3.0, 2.4, 9.2], lookAt: [0.4, GY + 1.35, 0], fov: 39, ease: "linear" },
+        { t: 0.5, pos: [5.4, 3.4, 9.0], lookAt: [0.6, GY + 1.85, 0.05], fov: 39, ease: "in-out-quint" },
+        { t: 1.0, pos: [3.8, 4.6, 10.2], lookAt: [0.35, GY + 2.0, 0.0], fov: 39, ease: "in-out-quint" },
+      ];
+      break;
+    }
+    case "grate": {
+      lidAngle = -1.68;
+      grillFlames.visible = true;
+      grillFlames.userData.update(t, 0.9);
+      smokePlume.visible = true;
+      smokePlume.userData.update(t, 0.55);
+      if (bt < 3.2) {
+        heroSteak.visible = true;
+        heroSteak.position.set(0.55, lerp(GY + 3.4, GY + legHeight + 0.52, easeOutCubic(clamp01(bt / 1.2))), 0.05);
+        heroSteak.userData.meatMat.color.lerp(new THREE.Color(0x1f1d1c), clamp01((bt - 1.2) / 1.0));
+        if (bt > 1.5) renderBadgeElement(badgeEl, "red_x", { xPercent: 56, yPercent: 38, ageSec: bt - 1.5 });
+      } else {
+        setActiveTool("torch");
+        sparks.visible = bt < 6.2;
+        sparks.userData.update(bt);
+        rodEls.forEach((rod, i) => rod.scale.set(Math.max(0.01, easeOutBack(clamp01((bt - (3.2 + i * 0.22)) / 0.35))), 1, 1));
+      }
+      camKeyframes = [
+        { t: 0.0, pos: [3.8, 4.6, 10.2], lookAt: [0.35, GY + 2.0, 0.0], fov: 39, ease: "linear" },
+        { t: 0.52, pos: [2.5, 6.0, 8.0], lookAt: [0.45, GY + 2.0, 0], fov: 39, ease: "in-out-quint" },
+        { t: 1.0, pos: [3.8, 4.2, 10.8], lookAt: [0.2, GY + 1.65, 0], fov: 40, ease: "in-out-quint" },
+      ];
+      break;
+    }
+    case "wheel": {
+      lidAngle = -1.45;
+      grillFlames.visible = true;
+      grillFlames.userData.update(t, 0.72);
+      if (bt < 4.2) {
+        friendChars.forEach((fc, i) => {
+          fc.root.visible = true;
+          fc.root.position.set(-1.35 - i * 0.7, GY, -0.35 + (i % 2) * 0.6);
+          fc.root.rotation.y = 1.3;
+          fc.evaluateAnimation(t, { clip: "walk", speed: 0.8 });
+        });
+        grillRoot.position.x = 0.55 + Math.sin(bt * 18) * 0.04;
+        renderBadgeElement(badgeEl, "counter", { label: "×3", xPercent: 72, yPercent: 28, ageSec: bt });
+      } else {
+        const wu = clamp01((bt - 4.8) / 4.5);
+        const shift = Math.sin(wu * Math.PI) * 1.15;
+        wheelsGroup.scale.setScalar(easeOutBack(clamp01((bt - 4.2) / 0.5)));
+        grillRoot.position.x = 0.55 + shift;
+        for (const wp of wheelSpinners) wp.rotation.z = -shift * 2.8;
+      }
+      camKeyframes = [
+        { t: 0.0, pos: [3.8, 4.2, 10.8], lookAt: [0.2, GY + 1.65, 0], fov: 40, ease: "linear" },
+        { t: 0.55, pos: [4.8, 3.1, 10.8], lookAt: [0.55, GY + 1.25, 0], fov: 40, ease: "in-out-quint" },
+        { t: 1.0, pos: [3.6, 4.0, 10.4], lookAt: [0.2, GY + 1.7, 0.15], fov: 39, ease: "in-out-quint" },
+      ];
+      break;
+    }
+    case "shelf": {
+      lidAngle = -1.62;
+      grillFlames.visible = true;
+      grillFlames.userData.update(t, 0.8);
+      smokePlume.visible = true;
+      smokePlume.userData.update(t, 0.5);
+      if (bt < 4.4) {
+        // Keep held plate LEVEL/FLAT in world space!
+        setActiveTool("plate");
+        handPlate.rotation.set(0.05, 0, 0);
+        if (bt >= 2.2) shelfPivot.rotation.x = (1 - easeOutBack(clamp01((bt - 2.2) / 0.7))) * 1.45;
+      } else {
+        shelfPlate.scale.setScalar(easeOutBack(clamp01((bt - 4.4) / 0.45)));
+      }
+      camKeyframes = [
+        { t: 0.0, pos: [3.6, 4.0, 10.4], lookAt: [0.2, GY + 1.7, 0.15], fov: 39, ease: "linear" },
+        { t: 0.55, pos: [2.3, 3.8, 9.2], lookAt: [0.25, GY + 1.8, 0.35], fov: 39, ease: "in-out-quint" },
+        { t: 1.0, pos: [3.6, 4.2, 10.6], lookAt: [0.2, GY + 1.85, 0.1], fov: 39, ease: "in-out-quint" },
+      ];
+      break;
+    }
+    case "therm": {
+      lidAngle = -0.02;
+      grillFlames.visible = true;
+      grillFlames.userData.update(t, 0.85);
+      smokePlume.visible = true;
+      smokePlume.userData.update(t, 0.52);
+      if (bt < 5.5) {
+        renderBadgeElement(badgeEl, "question", { xPercent: 54, yPercent: 32, ageSec: bt });
+      } else if (bt < 7.8) {
+        setActiveTool("drill");
+        if (drill.userData.bit) drill.userData.bit.rotation.y = bt * 30;
+        sparks.visible = true;
+        sparks.userData.update(bt);
+      } else {
+        const tempVal = 0.2 + 0.72 * (0.5 + 0.5 * Math.sin((bt - 7.8) * 1.4));
+        drawThermometerOverlay(tempVal);
+        needle.rotation.z = -(tempVal - 0.5) * 4.2;
+        bottomVent.userData.disc.rotation.z = tempVal * 2.2;
+        airInArrow.visible = true;
+      }
+      camKeyframes = [
+        { t: 0.0, pos: [3.6, 4.2, 10.6], lookAt: [0.2, GY + 1.85, 0.1], fov: 39, ease: "linear" },
+        { t: 0.5, pos: [2.2, 4.2, 8.8], lookAt: [0.3, GY + 2.15, 0.2], fov: 39, ease: "in-out-quint" },
+        { t: 1.0, pos: [1.0, 4.1, 8.8], lookAt: [0.3, GY + 2.25, 0.0], fov: 39, ease: "in-out-quint" },
+      ];
+      break;
+    }
+    case "warn": {
+      grillRoot.visible = false;
+      hazardGroup.visible = true;
+      hazardGroup.position.y = GY + (1 - easeOutBack(clamp01(bt / 0.65))) * 3.0;
+      toxicPlume.visible = true;
+      toxicPlume.userData.update(t, 0.65);
+      renderBadgeElement(badgeEl, "red_x", { xPercent: 56, yPercent: 34, ageSec: bt });
+      camKeyframes = [
+        { t: 0.0, pos: [3.2, 3.8, 10.6], lookAt: [-0.05, GY + 1.15, 0], fov: 40, ease: "linear" },
+        { t: 0.6, pos: [2.0, 3.4, 9.4], lookAt: [0.05, GY + 1.25, 0], fov: 39, ease: "in-out-quint" },
+        { t: 1.0, pos: [2.6, 3.6, 9.8], lookAt: [0.0, GY + 1.25, 0], fov: 39, ease: "smooth" },
+      ];
+      break;
+    }
+  }
+
+  lidPivot.rotation.x = lidAngle;
+
+  const camState = evaluateCameraRig(
+    { keyframes: camKeyframes.map((k) => ({ ...k, t: k.t * bdur })) },
+    bt,
+    bdur,
+    { dist: 10, centerY: 1.5, baseFov: 40 }
+  );
+  camera.fov = camState.fov;
+  camera.updateProjectionMatrix();
+  camera.position.copy(camState.camPos);
+  camera.up.set(0, 1, 0);
+  camera.lookAt(camState.target);
+
+  popCallout(beat.callout, bt);
+  renderer.render(scene, camera);
+};
+
+window.__renderAt(0);
+window.__kitReady = true;

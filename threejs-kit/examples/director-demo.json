@@ -9,7 +9,7 @@
       "model": "Soldier.glb",
       "height": 2.05,
       "colorTint": "#d96b43",
-      "outlineScale": 1.6,
+      "outlineScale": 0.55,
       "faceForwardFlip": true,
       "tracks": [
         { "t0": 0.0, "t1": 1.6, "clip": "Idle", "speed": 1.0, "from": [-1.2, 0.2], "to": [-1.2, 0.2], "yaw": 0.35, "ease": "linear" },
@@ -40,8 +40,8 @@
     { "t": 9.0, "pos": [2.2, 2.1, 8.0], "lookAt": [-0.3, -0.05, 0.1], "fov": 39, "ease": "smooth" }
   ],
   "callouts": [
-    { "t0": 0.0, "t1": 3.0, "text": "MOCAP IDLE\n& AGREE", "badge": "" },
-    { "t0": 3.0, "t1": 5.6, "text": "STRIDE WALK\nCROSSFADE", "badge": "" },
-    { "t0": 5.6, "t1": 9.0, "text": "SMOOTH RUN\nNO MATH.SIN!", "badge": "" }
+    { "t0": 0.0, "t1": 1.65, "text": "MOCAP IDLE\n& AGREE", "badge": "" },
+    { "t0": 1.65, "t1": 5.4, "text": "STRIDE WALK\nCROSSFADE", "badge": "" },
+    { "t0": 5.4, "t1": 9.0, "text": "SMOOTH RUN\nNO MATH.SIN!", "badge": "" }
   ]
 }
