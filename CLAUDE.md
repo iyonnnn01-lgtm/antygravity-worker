@@ -63,6 +63,9 @@ Read the relevant `SKILL.md` before executing each phase:
    ```
 
 ## Reusable Kit Modules (`threejs-kit/`)
+- `director/director-schema.json` & `director/director-player.js` — **OFFICIAL Director + Mocap Pipeline** (`skills/director-mocap/SKILL.md`): write clean declarative **`director.json`** (NEVER raw `Math.sin()` character loops!) driving real skeletal `.glb` mocap clips, smooth `crossfadeSec` blends, stride-matched walking, and `in-out-quint` camera splines.
+- `rigs/mocap-character.js` & `scripts/fetch_mocap.py` — Loads MIT `Soldier.glb`/`Xbot.glb` or custom Mixamo `.glb` clips (`threejs-kit/assets/animations/README.md`), restyles `SkinnedMesh` to `codebruh` 2-band cel-shading **with animated skeletal ink outlines**, and discovers hand bones for attaching tool props.
+- `examples/director-demo.html` & `director-demo.json` — Verified skeletal mocap director demo (`Idle → Walk → Run → Agree → HeadShake`).
 - `examples/showcase.html` & `examples/showcase.js` — **3-beat reference blueprint** (`backyard` + human + tiger → `workbench_pegboard` + drone + torque arrows → `urban_street` + X-Ray ATM + alien + Fresnel beam). Pass `--entry examples/showcase.html` to `scripts/render_kit.py` or `kit_entry` in `remake.yml`.
 - `shaders/procedural-textures.js` — Deterministic `CanvasTexture` generators (wood planks, stone pavers, dappled grass, pegboard, cutting-mat grid, brick, concrete slabs, plaid flannel, seamless tiger coat & ringed tail, prop blur disc, soft contact shadow decals).
 - `shaders/toon-outline.js` — Warm umber ink outline & 2/3-band cel-shading (`createToonMaterial`, `addInkOutline`, `applyCodebruhStyle`).

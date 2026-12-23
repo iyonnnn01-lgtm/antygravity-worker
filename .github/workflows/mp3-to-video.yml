@@ -325,6 +325,9 @@ jobs:
           playwright install chromium
           playwright install-deps chromium
 
+      - name: Fetch MIT rigged mocap characters (Soldier.glb & Xbot.glb)
+        run: python scripts/fetch_mocap.py --out-dir threejs-kit/assets/characters --models Soldier.glb,Xbot.glb
+
       - name: Render shard ${{ matrix.shard }}
         env:
           SHARD_INDEX: ${{ matrix.shard }}

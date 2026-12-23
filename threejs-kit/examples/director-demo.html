@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Antygravity Mocap Director Demo</title>
+    <link rel="stylesheet" href="../node_modules/@fontsource/inter/700.css" />
+    <link rel="stylesheet" href="../node_modules/@fontsource/inter/800.css" />
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body { width: 100%; height: 100%; overflow: hidden; background: #b9d8e8; font-family: "Inter", system-ui, sans-serif; }
+      canvas { display: block; width: 100%; height: 100%; }
+      .callout {
+        position: fixed; top: 12%; left: 50%; transform: translateX(-50%) rotate(-3deg);
+        text-align: center; text-transform: uppercase; font-size: clamp(32px, 7.2vmin, 82px);
+        font-weight: 800; line-height: 0.94; color: #facc15;
+        -webkit-text-stroke: 8px #1a1918; paint-order: stroke fill;
+        text-shadow: 0 7px 0 #1a1918, 0 12px 24px rgba(0,0,0,0.3);
+        pointer-events: none; display: none; white-space: pre-line;
+      }
+      .badge { position: fixed; pointer-events: none; display: none; }
+      .captions {
+        position: fixed; left: 50%; top: 74%; transform: translate(-50%, -50%);
+        max-width: 92%; white-space: nowrap; text-align: center;
+        font-size: clamp(28px, 5.8vmin, 76px); font-weight: 800; color: #ffffff;
+        -webkit-text-stroke: 7px #1a1918; paint-order: stroke fill;
+        text-shadow: 0 5px 0 #1a1918, 0 8px 16px rgba(0,0,0,0.28);
+        pointer-events: none;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "../node_modules/three/build/three.module.js",
+          "three/addons/": "../node_modules/three/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+    <div id="callout" class="callout"></div>
+    <div id="badge" class="badge"></div>
+    <div id="captions" class="captions"></div>
+    <script type="module">
+      import { mountDirectorScene } from "../director/director-player.js";
+
+      const bootstrap = window.__KIT_BOOTSTRAP || {};
+      const spec = bootstrap.spec || { width: 540, height: 960, fps: 30, duration: 9.0 };
+      const resp = await fetch("./director-demo.json");
+      const directorJson = await resp.json();
+
+      const player = await mountDirectorScene(directorJson, {
+        canvas: document.getElementById("scene"),
+        calloutEl: document.getElementById("callout"),
+        badgeEl: document.getElementById("badge"),
+        captionsEl: document.getElementById("captions"),
+        width: spec.width,
+        height: spec.height,
+        captions: [
+          { start: 0.0, end: 1.8, text: "Real skeleton" },
+          { start: 1.8, end: 3.6, text: "mocap crossfade" },
+          { start: 3.6, end: 5.5, text: "natural walk" },
+          { start: 5.5, end: 7.4, text: "smooth run" },
+          { start: 7.4, end: 9.0, text: "zero math.sin" },
+        ],
+      });
+
+      window.__renderAt = player.renderAt;
+      window.__renderAt(0);
+      window.__kitReady = true;
+    </script>
+  </body>
+</html>

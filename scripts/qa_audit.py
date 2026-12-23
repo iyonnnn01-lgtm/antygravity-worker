@@ -283,6 +283,78 @@ def main() -> None:
     grid_path = out_dir / "qa_grid.png"
     build_qa_grid(samples, grid_path, is_portrait)
 
+    # 4. Dense Motion QA (0.25s consecutive filmstrip + static/teleport metrics!)
+    motion_strip_path = out_dir / "motion_strip.png"
+    motion_stats: dict = {"avg_motion_energy": 0.0, "static_pairs": 0, "teleport_ts": [], "strip_window": None}
+    try:
+        strip_start = max(0.0, duration * 0.25)
+        strip_len = min(3.75, max(1.0, duration - strip_start))
+        step = 0.25
+        m_frames: list[tuple[float, Path]] = []
+        m_dir = out_dir / "_motion_frames"
+        m_dir.mkdir(parents=True, exist_ok=True)
+        for i in range(int(strip_len / step)):
+            mt = round(strip_start + i * step, 2)
+            mf = m_dir / f"m_{i:02d}.png"
+            res = run([
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-ss", f"{mt:.3f}", "-i", str(video_path),
+                "-frames:v", "1", str(mf),
+            ])
+            if res.returncode == 0 and mf.exists():
+                m_frames.append((mt, mf))
+
+        diffs: list[float] = []
+        p_im = None
+        for mt, mf in m_frames:
+            im = Image.open(mf).convert("RGB")
+            if p_im is not None:
+                dval = mean_abs_diff(p_im, im)
+                diffs.append(dval)
+                if dval < 0.8:
+                    motion_stats["static_pairs"] += 1
+                elif dval > 38.0:
+                    motion_stats["teleport_ts"].append(mt)
+            p_im = im
+        if diffs:
+            motion_stats["avg_motion_energy"] = round(sum(diffs) / len(diffs), 2)
+        motion_stats["strip_window"] = [round(strip_start, 2), round(strip_start + strip_len, 2)]
+
+        if m_frames:
+            m_cols = min(8, len(m_frames))
+            m_rows = math.ceil(len(m_frames) / m_cols)
+            mtw, mth = (150, 266) if is_portrait else (240, 135)
+            mpad = 6
+            mhead = 24
+            mcan = Image.new("RGB", (mpad + m_cols * (mtw + mpad), mhead + mpad + m_rows * (mth + mpad)), (16, 20, 32))
+            mdr = ImageDraw.Draw(mcan)
+            mdr.text((mpad, 5), f"DENSE MOTION STRIP (0.25s step | avg_diff={motion_stats['avg_motion_energy']} | static={motion_stats['static_pairs']})", fill=(226, 232, 240))
+            for i, (mt, mf) in enumerate(m_frames):
+                im = Image.open(mf).convert("RGB")
+                im.thumbnail((mtw, mth))
+                rr, cc = divmod(i, m_cols)
+                xx = mpad + cc * (mtw + mpad)
+                yy = mhead + mpad + rr * (mth + mpad)
+                mcan.paste(im, (xx, yy))
+                mdr.rectangle([xx, yy, xx + 54, yy + 16], fill=(0, 0, 0))
+                mdr.text((xx + 3, yy + 2), f"{mt:.2f}s", fill=(250, 204, 21))
+            mcan.save(motion_strip_path)
+            for _, mf in m_frames:
+                try:
+                    mf.unlink()
+                except OSError:
+                    pass
+            try:
+                m_dir.rmdir()
+            except OSError:
+                pass
+        if motion_stats["static_pairs"] >= 6:
+            warnings.append({"type": "static_motion_stretch", "detail": f"{motion_stats['static_pairs']} consecutive 0.25s pairs barely moved (avg_diff={motion_stats['avg_motion_energy']})"})
+        if motion_stats["teleport_ts"]:
+            warnings.append({"type": "abrupt_motion_jump", "detail": f"Large 0.25s jump/cut detected at: {motion_stats['teleport_ts']}"})
+    except Exception as exc:
+        warnings.append({"type": "motion_strip_skipped", "detail": str(exc)})
+
     # Clean temporary individual frame files
     for _, fpath in samples:
         try:
@@ -308,6 +380,8 @@ def main() -> None:
         "audio_stats": audio_stats,
         "samples_checked": len(samples),
         "qa_grid": str(grid_path),
+        "motion_strip": str(motion_strip_path) if motion_strip_path.exists() else None,
+        "motion_stats": motion_stats,
         "issues": issues,
         "warnings": warnings,
     }
@@ -335,6 +409,7 @@ def main() -> None:
         f"- **Format**: `{width}x{height}` @ `{fps_str}` fps · `{duration:.2f}s` · `{pix_fmt}`",
         f"- **Audio**: `{audio_stats}`",
         f"- **Visual Grid**: `{grid_path}`",
+        f"- **Motion Strip (0.25s)**: `{motion_strip_path}` (`avg_diff={motion_stats['avg_motion_energy']}`, `static={motion_stats['static_pairs']}`, `jumps={motion_stats['teleport_ts']}`)",
         "",
         "## Issues (Must Fix)",
     ]

@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Antygravity Director Timeline",
+  "description": "Declarative directing blueprint separating Story/Camera/Timing (AI Director) from deterministic Mocap + Bezier animation (Director Player).",
+  "type": "object",
+  "required": ["duration", "actors", "cameraKeyframes"],
+  "properties": {
+    "title": { "type": "string" },
+    "stage": {
+      "type": "string",
+      "enum": ["backyard", "workbench_pegboard", "urban_street", "interior_room", "park_yard", "dollhouse", "underground_cutaway", "rural_storm"]
+    },
+    "duration": { "type": "number", "minimum": 0.5 },
+    "crossfadeSec": { "type": "number", "default": 0.32 },
+    "actors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "model", "tracks"],
+        "properties": {
+          "id": { "type": "string" },
+          "model": { "type": "string", "description": "Relative URL inside threejs-kit/assets/characters/ (e.g. Soldier.glb, Xbot.glb)" },
+          "height": { "type": "number", "default": 1.85 },
+          "colorTint": { "type": ["string", "null"], "default": null },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["t0", "t1", "clip", "from", "to"],
+              "properties": {
+                "t0": { "type": "number" },
+                "t1": { "type": "number" },
+                "clip": { "type": "string" },
+                "speed": { "type": "number", "default": 1.0 },
+                "from": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+                "to": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+                "yaw": { "type": ["number", "null"] },
+                "ease": { "type": "string", "enum": ["linear", "smooth", "in-out-quint", "ease-out-cubic"], "default": "linear" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "cameraKeyframes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["t", "pos", "lookAt"],
+        "properties": {
+          "t": { "type": "number" },
+          "pos": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+          "lookAt": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+          "fov": { "type": "number", "default": 40 },
+          "ease": { "type": "string", "default": "in-out-quint" },
+          "cut": { "type": "boolean", "default": false }
+        }
+      }
+    },
+    "callouts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["t0", "t1", "text"],
+        "properties": {
+          "t0": { "type": "number" },
+          "t1": { "type": "number" },
+          "text": { "type": "string" },
+          "badge": { "type": "string", "default": "" }
+        }
+      }
+    }
+  }
+}
