@@ -1,0 +1,89 @@
+---
+name: ai-director
+description: Universal, model-agnostic AI Film Director playbook for turning scripts + ElevenLabs audio into high-craft animated 3D explainer Shorts (works for Claude, Gemini, GPT, Qwen, or any coding/vision agent).
+---
+
+# Universal AI Director Skill (`ai-director`)
+
+Use this skill whenever **any AI model** (Claude Code, Gemini Neon/Pro, GPT, Qwen, local coding agents) acts as the **Director, Cinematographer, and QA Lead** for `antygravity-worker`.
+
+## 1. Mandatory Quantitative Design Contract (Read First!)
+Before designing a single shot, load these repo-measured files — **never guess style or pacing**:
+- **`STYLE.md`** & `references/style_numbers.json` — exact visual DNA from all 15 Shorts (`1080×1920 @ 60fps`, ink **`#191413`**, `2.0 px` / `0.84%` head width, `3`-band cel-shading, sat `0.406`, brightness `0.646`, key light **`98.3°`**, lit:shadow **`2.16×`**, shadow `#484d39`, highlight `#c9def1`).
+- **`MOTION.md`** & `references/motion_numbers.json` — exact motion DNA across `43,110` native-60fps frames:
+  - Camera static **`<= 1.3%`**, continuous move **`~5.27 s`** (`zoom-Z 53%`, `pan-X 35%`, `tilt-Y 13%`, `in-out-quint` bell curve).
+  - Subject animation **`on 1s` (`99.6%` smooth native FPS)** with **`0.25 s` action bursts** + **`0.60 s` crisp holds**, `8.3%` subtle overshoot.
+  - Captions **`3.22/s`** (`0.233 s` hold, hard **`1-frame` swap**).
+  - Yellow comic callouts: **`2-frame` (`33–55 ms`) pop-in**, **`1.05×` overshoot**, **`1.52 s` hold**.
+  - **Audio → Motion Sync**: **`-100 ms` visual lead** (start cuts, actions & captions `0.10 s` *before* voice onset).
+- **`threejs-kit/director/shot-library.json`** — 12 ready-to-use camera & blocking presets (`establishing_kneel_rear`, `mechanical_rear_3_4`, `worms_eye_under_prop`, `xray_cutaway_side`, `macro_45_topdown`, `side_crouch_action`, `tight_recoil_closeup`, `side_tracking_locomotion`, `front_shelf_reveal`, `reverse_climax_over_prop`, `warning_wide_pullback`, `vertical_gauge_insert`).
+
+## 2. Two-Stage Directing Rule (Save Time & Catch Bugs Early!)
+**NEVER jump straight into coding or rendering 20 full shards.** Always run:
+
+### Stage A — Separate Directing from Coding (`shot_sheet.json`)
+After running `scripts/transcribe_whisper.py` (which outputs `transcript.json`, `audio_envelope.json`, and **`emphasis.json`** with dramatic pauses + RMS vocal peaks pre-shifted `-100 ms`), write a structured **Shot Sheet** first:
+
+```json
+{
+  "title": "Example Explainer",
+  "audio_lead_s": -0.1,
+  "beats": [
+    {
+      "id": "beat_01",
+      "t0": 0.0,
+      "t1": 6.4,
+      "goal": "Establish problem immediately with visual humor",
+      "preset": "establishing_kneel_rear",
+      "human_visible": true,
+      "action_burst": "spray -> throw -> recoil",
+      "callout": "THE LID",
+      "sub": "CUT LENGTHWISE",
+      "label_at": 2.4,
+      "label_dur": 1.52,
+      "emphasis_trigger_s": 2.3
+    }
+  ]
+}
+```
+
+### Stage A Check — Storyboard & Auto-Framing Gate
+Before a full render, run the fast pre-render checker:
+```bash
+python scripts/check_framing_occlusion.py \
+  --kit-dir threejs-kit \
+  --entry projects/my-video.html \
+  --times 1,9,18,27,36,45,54,63,72,85,98 \
+  --transcript output/transcript.json \
+  --out-dir output/storyboard_qa
+```
+Inspect `output/storyboard_qa/storyboard_sheet.png` + `framing_report.json`:
+- Zero console/WebGL errors
+- Zero `TOO_DARK` / `BLOWN_OUT` / `FLAT_OR_EMPTY`
+- Zero `CALLOUT_CAPTION_OVERLAP` / `EDGE_CLIP` / `HEAD_OCCLUDED`
+- **Every consecutive beat changes camera axis & elevation** (never park a mascot on one side!)
+
+### Stage B — Full Render + Dual Visual QA
+Only after Stage A passes, dispatch the full render (e.g. `mp3-to-video.yml`), then inspect **BOTH**:
+- `qa_grid.png` (8 keyframe overview)
+- `motion_strip.png` (**`0.25 s` dense strip** — mandatory to verify fluid `on 1s` motion, zero flicker, zero stuck poses!)
+
+## 3. Strict 5-Aspect Critique Rubric (Use for ANY Vision AI)
+When critiquing `storyboard_sheet.png`, `qa_grid.png`, or `motion_strip.png`, score each aspect **1–10** and give **AT MOST 3 concrete, actionable code fixes**:
+1. **Framing & Occlusion** (subject faces clear? walls/ground clean? 9:16 safe-zone respected?)
+2. **Acting & Choreography** (`0.25 s` bursts + `0.6 s` holds? character exits frame for pure mechanical beats? tools attached cleanly to hands?)
+3. **Camera Flow & Variety** (`<= 1.3%` static? axis/elevation shifts every beat? smooth `in-out-quint` drift?)
+4. **Look-Dev & Lighting** (ink `#191413`? `3`-band cel-shading? `~98.3°` key light & `2.16×` contrast? textured surfaces?)
+5. **Typography & Timing** (hard 1f caption swaps? snappy `1.52 s / 1.05×` yellow callouts? `-100 ms` visual anticipation aligned to `emphasis.json`?)
+
+## 4. Universal Directing Prompt (Copy-Paste to ANY AI)
+> "You are the Film Director for this vertical explainer Short. Read `STYLE.md`, `MOTION.md`, `threejs-kit/director/shot-library.json`, `transcript.json`, and `emphasis.json`. First output ONLY a `shot_sheet.json` varying camera axis/elevation every beat (use `exit frame` on pure mechanical/X-ray beats, sync cuts/callouts to `emphasis_peaks` with `-100 ms` visual lead, hold yellow callouts `1.52 s` with `1.05×` pop-in). After I approve the shot sheet, implement using `threejs-kit/` modules, run `scripts/check_framing_occlusion.py`, and critique `storyboard_sheet.png` using the 5-aspect rubric in `skills/ai-director/SKILL.md`."
+
+## 5. Optional Tool Exposure for Exact 3D Head-Occlusion Checking
+To enable automatic `HEAD_OCCLUDED` / `SUBJECT_CLIPPED` detection inside `check_framing_occlusion.py`, expose a tiny helper in your scene JS:
+```js
+window.__getSubjectBounds = () => ({
+  headOccluded: false, // true if prop screen rect overlaps head rect & prop closer to camera
+  clippedEdge: false,  // true if hero NDC x/y leaves [-0.96, 0.96]
+});
+```

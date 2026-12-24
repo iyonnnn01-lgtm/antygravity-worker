@@ -16,6 +16,7 @@ Read the relevant `SKILL.md` before executing each phase:
 
 | Skill | Path | When to Use |
 | :--- | :--- | :--- |
+| **`ai-director`** | `skills/ai-director/SKILL.md` | **Universal AI Director** (works for Claude, Gemini, GPT, Qwen, local agents): binds `STYLE.md` + `MOTION.md` + `shot-library.json` + 2-stage storyboard gate + 5-aspect QA rubric |
 | **`mp3-to-video`** | `skills/mp3-to-video/SKILL.md` | **Primary workflow**: turn an ElevenLabs `.mp3` into a synced multi-shot Three.js video using Whisper word timestamps + audio envelope |
 | **`rea-video`** | `skills/rea-video/skills/rea-video/SKILL.md` | Reverse-engineer a reference video shot-by-shot (`VIDEO.md`) |
 | **`claude-video`** | `skills/claude-video/skills/watch/SKILL.md` | Extract frames + transcript from a reference video to understand pacing & visuals |
@@ -27,7 +28,9 @@ Read the relevant `SKILL.md` before executing each phase:
 | **`video-qa-reviewer`** | `skills/video-qa-reviewer/SKILL.md` (subagent: `.claude/agents/video-qa.md`) | **Independent 2nd AI Agent for QA**: audits technical parity + pixel/image/3D bugs (clipping, Z-fighting, empty frames, frozen animation, bloom blowout, text overlap, 9:16 safe-zone, Frame 0, audio sync) via `scripts/qa_audit.py` |
 
 ## Primary Pipeline Scripts (`scripts/`)
-- `scripts/transcribe_whisper.py` — Runs `faster-whisper` (CPU-fast, `word_timestamps=True`, optional `--engine groq`) on an `.mp3`/audio file → outputs `transcript.json`, `subtitles.srt`, `subtitles.vtt`, and `audio_envelope.json` (per-frame RMS energy for audio-reactive visuals).
+- `scripts/transcribe_whisper.py` — Runs `faster-whisper` (CPU-fast, `word_timestamps=True`, optional `--engine groq`) on an `.mp3`/audio file → outputs `transcript.json`, `subtitles.srt`, `subtitles.vtt`, `audio_envelope.json`, and **`emphasis.json`** (dramatic pauses + RMS emphasis peaks pre-shifted **`-100 ms`** per `MOTION.md`).
+- `scripts/check_framing_occlusion.py` — Fast pre-render Playwright storyboard & auto-framing gate (`storyboard_sheet.png` + `framing_report.json`: console errors, dark/blown-out/empty frames, callout/caption overlap, 9:16 safe-zones, optional `window.__getSubjectBounds()` head-occlusion check).
+- `threejs-kit/director/shot-library.json` — 12 curated camera & blocking presets calibrated to `STYLE.md` + `MOTION.md`.
 - `scripts/mp3_to_shots.py` — Converts `transcript.json` + target `width`/`height`/`fps` into an editable `shots.json` scaffold and `spec.json`. **Claude should enrich `shots.json` and customize `threejs-kit/scene.js` to tell the actual story.**
 - `scripts/probe_spec.py` — Reads exact resolution, rational FPS, duration, and audio info from a reference video via `ffprobe` → `spec.json`.
 - `scripts/build_shots.py` — Extracts scene cuts & dominant accent colors from a reference video or `rea-video/breakdown.json` → `shots.json`.

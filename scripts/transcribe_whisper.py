@@ -95,6 +95,76 @@ def compute_audio_envelope(audio_path: Path, fps: float, duration: float, sample
     }
 
 
+def detect_audio_emphasis(
+    envelope: dict,
+    segments: list[dict],
+    lead_s: float = 0.1,
+    min_pause_s: float = 0.28,
+    min_peak_gap_s: float = 1.2,
+) -> dict:
+    """Extract dramatic pauses and vocal emphasis peaks for AI directors (cuts, zoom-ins, callouts).
+
+    All suggested visual trigger times include the measured MOTION.md lead (-100 ms before voice onset).
+    """
+    fps = float(envelope.get("fps") or 30.0)
+    vals = envelope.get("values") or []
+    words = [w for s in segments for w in (s.get("words") or [])]
+
+    def nearest_word(t_sec: float) -> str:
+        if not words:
+            return ""
+        best = min(words, key=lambda w: abs(float(w["start"]) - t_sec))
+        return str(best.get("word", ""))
+
+    # 1. Pause detection from word gaps
+    pauses: list[dict] = []
+    for i in range(1, len(words)):
+        prev_end = float(words[i - 1]["end"])
+        cur_start = float(words[i]["start"])
+        gap = cur_start - prev_end
+        if gap >= min_pause_s:
+            pauses.append(
+                {
+                    "start": round(prev_end, 3),
+                    "end": round(cur_start, 3),
+                    "duration_s": round(gap, 3),
+                    "next_word": str(words[i].get("word", "")),
+                    "visual_cut_at": round(max(0.0, cur_start - lead_s), 3),
+                }
+            )
+
+    # 2. RMS vocal emphasis peaks (local maxima above p78 energy)
+    peaks: list[dict] = []
+    if len(vals) >= 10:
+        sorted_v = sorted(vals)
+        thr = max(0.38, sorted_v[int(len(sorted_v) * 0.78)])
+        last_t = -99.0
+        for i in range(2, len(vals) - 2):
+            v = float(vals[i])
+            if v >= thr and v >= vals[i - 1] and v >= vals[i + 1] and v >= vals[i - 2] and v >= vals[i + 2]:
+                t_sec = i / fps
+                if t_sec - last_t >= min_peak_gap_s:
+                    peaks.append(
+                        {
+                            "time": round(t_sec, 3),
+                            "visual_trigger_at": round(max(0.0, t_sec - lead_s), 3),
+                            "energy": round(v, 3),
+                            "word": nearest_word(t_sec),
+                            "suggested_action": "punch-in / callout / badge" if v >= 0.72 else "accent motion",
+                        }
+                    )
+                    last_t = t_sec
+
+    return {
+        "duration": envelope.get("duration"),
+        "audio_to_motion_lead_s": round(-lead_s, 3),
+        "pause_count": len(pauses),
+        "peak_count": len(peaks),
+        "pauses": pauses,
+        "emphasis_peaks": peaks,
+    }
+
+
 def transcribe_faster_whisper(audio_path: Path, model_size: str, language: str | None) -> tuple[str, list[dict]]:
     from faster_whisper import WhisperModel
     import numpy as np
@@ -258,9 +328,13 @@ def main() -> None:
     envelope = compute_audio_envelope(audio_path, args.fps, duration)
     (out_dir / "audio_envelope.json").write_text(json.dumps(envelope), encoding="utf-8")
 
+    emphasis = detect_audio_emphasis(envelope, segments, lead_s=0.1)
+    (out_dir / "emphasis.json").write_text(json.dumps(emphasis, indent=2, ensure_ascii=False), encoding="utf-8")
+
     print(
         f"Done: {len(segments)} segments, lang={lang}, duration={duration:.2f}s, "
-        f"envelope={envelope['frame_count']} frames @ {args.fps}fps"
+        f"envelope={envelope['frame_count']} frames @ {args.fps}fps, "
+        f"pauses={emphasis['pause_count']}, emphasis_peaks={emphasis['peak_count']}"
     )
 
 

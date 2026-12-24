@@ -1,0 +1,209 @@
+{
+  "version": "1.0.0",
+  "source": "Distilled from 15 codebruh reference Shorts (STYLE.md + MOTION.md @ 60fps)",
+  "global_defaults": {
+    "resolution": [1080, 1920],
+    "fps": 60,
+    "fov_range": [38, 42],
+    "ink_hex": "#191413",
+    "cel_bands": 3,
+    "key_light_angle_deg": 98.3,
+    "lit_to_shadow_ratio": 2.16,
+    "highlight_tint_hex": "#c9def1",
+    "shadow_tint_hex": "#484d39",
+    "camera_static_max_pct": 1.3,
+    "camera_move_median_s": 5.267,
+    "camera_easing": "in-out-quint",
+    "camera_component_mix": { "zoom_z": 0.53, "pan_x": 0.35, "tilt_y": 0.12 },
+    "animation_cadence": "on 1s (smooth native FPS)",
+    "action_burst_s": 0.25,
+    "action_hold_s": 0.6,
+    "action_overshoot_rate": 0.083,
+    "audio_to_motion_lead_s": -0.1,
+    "caption_hold_s": 0.233,
+    "caption_swap": "hard 1 frame (16.7ms)",
+    "callout_pop_s": 0.055,
+    "callout_overshoot_ratio": 1.05,
+    "callout_hold_s": 1.52,
+    "safe_zone_9_16": { "caption_y_pct": 67.5, "avoid_bottom_pct": 18, "avoid_top_pct": 10 }
+  },
+  "presets": [
+    {
+      "id": "establishing_kneel_rear",
+      "purpose": "Open a problem beat with subject interacting directly on the ground",
+      "human_visible": true,
+      "human_blocking": "center-rear kneeling behind hero prop, angled toward camera",
+      "camera_move": "push-in",
+      "elevation": "medium-low (eye level with crouching subject)",
+      "duration_s": [3.5, 7.0],
+      "keyframes_norm": [
+        { "t": 0.0, "offset": [1.8, 1.5, 6.4], "lookOffset": [0.0, 0.35, 0.0], "fov": 40, "ease": "linear" },
+        { "t": 0.6, "offset": [1.1, 1.2, 5.1], "lookOffset": [0.0, 0.3, 0.0], "fov": 39, "ease": "in-out-quint" },
+        { "t": 1.0, "offset": [1.4, 1.35, 5.6], "lookOffset": [0.0, 0.35, 0.0], "fov": 39, "ease": "in-out-quint" }
+      ],
+      "notes": "Keep horizon above top frame edge using slight downward look."
+    },
+    {
+      "id": "mechanical_rear_3_4",
+      "purpose": "Show back-side joints, hinges, cables, or hidden fasteners",
+      "human_visible": false,
+      "human_blocking": "exit frame (0% human) so pure mechanism dominates",
+      "camera_move": "push-in + arc",
+      "elevation": "medium",
+      "duration_s": [3.0, 6.0],
+      "keyframes_norm": [
+        { "t": 0.0, "offset": [2.8, 1.8, -3.5], "lookOffset": [0.0, 0.6, -0.4], "fov": 41, "ease": "linear" },
+        { "t": 0.55, "offset": [1.9, 1.4, -2.8], "lookOffset": [0.0, 0.6, -0.4], "fov": 40, "ease": "in-out-quint" },
+        { "t": 1.0, "offset": [2.5, 1.7, -3.3], "lookOffset": [0.0, 0.7, -0.35], "fov": 40, "ease": "in-out-quint" }
+      ],
+      "notes": "Verify rear camera stays inside stage walls/fences (no wall clipping!)."
+    },
+    {
+      "id": "worms_eye_under_prop",
+      "purpose": "Reveal underneath clearance, ash buckets, wheels, or ground hazard",
+      "human_visible": false,
+      "human_blocking": "exit frame (0% human) for clean silhouette against sky",
+      "camera_move": "tilt-up + dolly-in",
+      "elevation": "very low (ground + 0.42m)",
+      "duration_s": [2.5, 5.5],
+      "keyframes_norm": [
+        { "t": 0.0, "offset": [1.8, 0.48, 4.7], "lookOffset": [0.0, 1.15, 0.0], "fov": 40, "ease": "linear" },
+        { "t": 0.55, "offset": [1.2, 0.42, 3.8], "lookOffset": [0.0, 1.05, 0.0], "fov": 39, "ease": "in-out-quint" },
+        { "t": 1.0, "offset": [2.0, 0.55, 4.4], "lookOffset": [0.0, 1.15, 0.0], "fov": 40, "ease": "in-out-quint" }
+      ],
+      "notes": "Keep camera strictly above groundY + 0.40 to prevent grass plane clipping."
+    },
+    {
+      "id": "xray_cutaway_side",
+      "purpose": "Explain internal airflow, heat, electricity, liquid, or hidden gears",
+      "human_visible": false,
+      "human_blocking": "exit frame (0% human)",
+      "camera_move": "lateral drift + subtle zoom",
+      "elevation": "level side profile",
+      "duration_s": [4.0, 8.0],
+      "keyframes_norm": [
+        { "t": 0.0, "offset": [4.2, 1.9, 4.4], "lookOffset": [0.0, 1.5, 0.0], "fov": 40, "ease": "linear" },
+        { "t": 0.55, "offset": [5.0, 2.2, 3.2], "lookOffset": [0.0, 1.6, 0.0], "fov": 39, "ease": "in-out-quint" },
+        { "t": 1.0, "offset": [3.8, 2.4, 4.1], "lookOffset": [0.0, 1.65, 0.0], "fov": 40, "ease": "in-out-quint" }
+      ],
+      "notes": "Set outer shell transparent (opacity ~0.26, depthWrite false) and pair with 3D curved flow arrows."
+    },
+    {
+      "id": "macro_45_topdown",
+      "purpose": "Show interior placement, cooking grate, circuit board, or surface detail",
+      "human_visible": "optional hand/tool entering from frame edge",
+      "human_blocking": "reach in from left/right edge only",
+      "camera_move": "slow push-in",
+      "elevation": "high 45-60 deg downward",
+      "duration_s": [3.0, 6.0],
+      "keyframes_norm": [
+        { "t": 0.0, "offset": [1.8, 4.8, 4.5], "lookOffset": [0.0, 1.75, 0.0], "fov": 40, "ease": "linear" },
+        { "t": 0.55, "offset": [1.1, 5.1, 3.7], "lookOffset": [0.0, 1.8, 0.0], "fov": 39, "ease": "in-out-quint" },
+        { "t": 1.0, "offset": [2.1, 4.6, 4.4], "lookOffset": [0.0, 1.8, 0.0], "fov": 40, "ease": "in-out-quint" }
+      ],
+      "notes": "Avoid placing yellow callout directly over focal contact point."
+    },
+    {
+      "id": "side_crouch_action",
+      "purpose": "Active crafting (welding, hammering, wrenching, painting) with sparks/particles",
+      "human_visible": true,
+      "human_blocking": "crouching low on right or left side facing prop at 3/4 angle",
+      "camera_move": "low push-in",
+      "elevation": "low-medium",
+      "duration_s": [3.0, 6.5],
+      "keyframes_norm": [
+        { "t": 0.0, "offset": [4.6, 1.3, 6.0], "lookOffset": [0.2, 0.85, 0.0], "fov": 40, "ease": "linear" },
+        { "t": 0.55, "offset": [3.7, 1.05, 5.0], "lookOffset": [0.3, 0.95, 0.1], "fov": 39, "ease": "in-out-quint" },
+        { "t": 1.0, "offset": [4.3, 1.65, 6.4], "lookOffset": [0.15, 1.1, 0.0], "fov": 40, "ease": "in-out-quint" }
+      ],
+      "notes": "Mount tools on world-space handAnchor synced to rightHand.getWorldPosition()."
+    },
+    {
+      "id": "tight_recoil_closeup",
+      "purpose": "Comedy pain/surprise beat (hot handle, splash, spark, mistake)",
+      "human_visible": true,
+      "human_blocking": "face & recoiling arm framed cleanly in upper-middle third",
+      "camera_move": "quick punch-in then settle",
+      "elevation": "chest/eye level",
+      "duration_s": [2.2, 4.5],
+      "keyframes_norm": [
+        { "t": 0.0, "offset": [2.3, 2.6, 6.6], "lookOffset": [-0.1, 1.8, 0.4], "fov": 40, "ease": "linear" },
+        { "t": 0.45, "offset": [1.7, 2.35, 5.5], "lookOffset": [-0.1, 1.85, 0.45], "fov": 38, "ease": "out-cubic" },
+        { "t": 1.0, "offset": [2.4, 2.5, 6.2], "lookOffset": [-0.1, 1.85, 0.35], "fov": 39, "ease": "in-out-quint" }
+      ],
+      "notes": "Pair with alert/red_x badge and subtle 0.08s recoil anticipation."
+    },
+    {
+      "id": "side_tracking_locomotion",
+      "purpose": "Show weight, pushing, walking, wheeling, or traveling across stage",
+      "human_visible": true,
+      "human_blocking": "hero (plus optional helpers) moving laterally with ground stride match",
+      "camera_move": "truck tracking alongside subject",
+      "elevation": "medium",
+      "duration_s": [4.0, 8.0],
+      "keyframes_norm": [
+        { "t": 0.0, "offset": [0.4, 1.85, 7.6], "lookOffset": [0.0, 1.15, 0.0], "fov": 40, "ease": "linear" },
+        { "t": 1.0, "offset": [0.6, 2.0, 7.3], "lookOffset": [0.1, 1.2, 0.0], "fov": 40, "ease": "linear" }
+      ],
+      "notes": "Translate camera X/Z together with moving subject; rotate wheels by distance/radius."
+    },
+    {
+      "id": "front_shelf_reveal",
+      "purpose": "Approach and place an object onto a new attachment or table",
+      "human_visible": true,
+      "human_blocking": "walk into frame from off-axis carrying prop level to floor",
+      "camera_move": "diagonal push-in from opposite side",
+      "elevation": "medium-high",
+      "duration_s": [3.0, 5.5],
+      "keyframes_norm": [
+        { "t": 0.0, "offset": [-2.2, 2.6, 6.5], "lookOffset": [0.0, 1.6, 0.5], "fov": 40, "ease": "linear" },
+        { "t": 0.55, "offset": [-1.6, 2.3, 5.4], "lookOffset": [-0.1, 1.7, 0.6], "fov": 39, "ease": "in-out-quint" },
+        { "t": 1.0, "offset": [-1.9, 2.5, 6.0], "lookOffset": [0.0, 1.7, 0.5], "fov": 39, "ease": "in-out-quint" }
+      ],
+      "notes": "Keep carried plates/trays level (reset X/Z rotation) so food never tilts off."
+    },
+    {
+      "id": "reverse_climax_over_prop",
+      "purpose": "High-energy finale with hero facing camera directly behind active prop",
+      "human_visible": true,
+      "human_blocking": "offset slightly off center behind prop so head & arms clear lid/top edge",
+      "camera_move": "elevated push-in + gentle arc",
+      "elevation": "high front (MUST clear prop height!)",
+      "duration_s": [4.0, 8.0],
+      "keyframes_norm": [
+        { "t": 0.0, "offset": [0.45, 4.65, 6.8], "lookOffset": [0.0, 2.1, -0.4], "fov": 40, "ease": "linear" },
+        { "t": 0.5, "offset": [0.75, 4.85, 6.0], "lookOffset": [0.0, 2.15, -0.35], "fov": 39, "ease": "in-out-quint" },
+        { "t": 1.0, "offset": [0.45, 4.75, 6.5], "lookOffset": [0.0, 2.2, -0.45], "fov": 40, "ease": "in-out-quint" }
+      ],
+      "notes": "Always verify head bounding box sits above prop silhouette (run check_framing_occlusion.py)."
+    },
+    {
+      "id": "warning_wide_pullback",
+      "purpose": "Safety warning, twist ending, or scale reveal",
+      "human_visible": true,
+      "human_blocking": "leap back away from danger object on left/right side",
+      "camera_move": "continuous wide pull-out",
+      "elevation": "medium-high expanding to wide",
+      "duration_s": [3.5, 6.5],
+      "keyframes_norm": [
+        { "t": 0.0, "offset": [1.5, 2.4, 7.6], "lookOffset": [0.0, 1.25, 0.0], "fov": 40, "ease": "linear" },
+        { "t": 1.0, "offset": [2.8, 3.2, 10.6], "lookOffset": [-0.2, 1.35, 0.0], "fov": 40, "ease": "in-out-quint" }
+      ],
+      "notes": "Keep red_x badge inside top-center safe zone away from caption band."
+    },
+    {
+      "id": "vertical_gauge_insert",
+      "purpose": "Show analog dial, thermometer, pressure meter, or numerical escalation",
+      "human_visible": false,
+      "human_blocking": "HUD gauge overlay + partial prop visible behind",
+      "camera_move": "slow push-in on prop",
+      "elevation": "medium",
+      "duration_s": [2.5, 5.0],
+      "keyframes_norm": [
+        { "t": 0.0, "offset": [0.9, 2.2, 5.6], "lookOffset": [0.0, 1.6, 0.0], "fov": 39, "ease": "linear" },
+        { "t": 1.0, "offset": [0.5, 2.1, 4.7], "lookOffset": [0.0, 1.65, 0.0], "fov": 38, "ease": "in-out-quint" }
+      ],
+      "notes": "Pair analog gauge needle rotation directly with synchronized voiceover emphasis."
+    }
+  ]
+}
