@@ -669,8 +669,9 @@ window.__renderAt = function (timeSec) {
   const tCue = Math.min(duration, t + AUDIO_LEAD_S); // -100 ms visual lead vs voice onset
   for (const c of clouds) c.cl.position.x = c.baseX + Math.sin(t * 0.08) * 1.4;
 
-  const beatIdx = Math.max(0, BEATS.findIndex((b) => tCue >= b.t0 && tCue < b.t1));
-  const beat = BEATS[beatIdx] || BEATS[BEATS.length - 1];
+  const rawBeatIdx = BEATS.findIndex((b) => tCue >= b.t0 && tCue < b.t1);
+  const beatIdx = rawBeatIdx >= 0 ? rawBeatIdx : (tCue >= BEATS[BEATS.length - 1].t0 ? BEATS.length - 1 : 0);
+  const beat = BEATS[beatIdx];
   const bt = Math.max(0, tCue - beat.t0);
   const bdur = Math.max(0.5, beat.t1 - beat.t0);
 
