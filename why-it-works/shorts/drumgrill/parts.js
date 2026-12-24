@@ -1,0 +1,196 @@
+import * as T from 'three'
+import {group, box, rod, solid, outline, canvasTex, seeded} from './ink.js'
+import {planks} from './paint.js'
+
+/**
+ * Reusable high-craft visual components for Drum Grill (`why-it-works` engine).
+ * Fixes:
+ * - Organic curved toon flames (ExtrudeGeometry teardrops) instead of raw ConeGeometry triangles
+ * - Multi-lobe billowing cartoon smoke clusters instead of single stacked spheres
+ * - Properly oriented semicircular barrel & lid end-caps (zero V-shape flip!)
+ * - Flat front-facing curved plaque decal for KIMIA RACUN (zero 360-deg UV stretching)
+ * - Measure-text clamped label & arrow helper so no callout can EVER clip outside 1080x1920!
+ */
+
+function makeFlameGeo(w = 0.14, h = 0.42, sway = 0.04) {
+  const s = new T.Shape()
+  s.moveTo(0, 0)
+  s.bezierCurveTo(w * 1.15, h * 0.14, w * 0.95, h * 0.52, sway, h)
+  s.bezierCurveTo(-w * 0.55, h * 0.62, -w * 1.1, h * 0.22, 0, 0)
+  const g = new T.ExtrudeGeometry(s, {depth: 0.035, bevelEnabled: false, curveSegments: 10})
+  g.translate(0, 0, -0.0175)
+  return g
+}
+
+export function createOrganicFlameCluster(parent, count = 9, widthSpan = 1.28) {
+  const root = group(parent, [0, -0.14, 0])
+  const outerGeo = makeFlameGeo(0.13, 0.46, 0.04)
+  const midGeo = makeFlameGeo(0.095, 0.34, -0.025)
+  const coreGeo = makeFlameGeo(0.06, 0.22, 0.015)
+
+  const outerMat = new T.MeshBasicMaterial({color: 0xff5a1f, side: T.DoubleSide})
+  const midMat = new T.MeshBasicMaterial({color: 0xff9b26, side: T.DoubleSide})
+  const coreMat = new T.MeshBasicMaterial({color: 0xffe46b, side: T.DoubleSide})
+
+  const items = []
+  const rng = seeded(101)
+  for (let i = 0; i < count; i++) {
+    const u = count > 1 ? i / (count - 1) - 0.5 : 0
+    const fg = group(root, [u * widthSpan, 0, (rng() - 0.5) * 0.28])
+    const o = solid(fg, outerGeo, outerMat, [0, 0, 0], false)
+    const m = solid(fg, midGeo, midMat, [0, 0.01, 0.025], false)
+    const k = solid(fg, coreGeo, coreMat, [0, 0.015, 0.045], false)
+    o.layers.set(1); m.layers.set(1); k.layers.set(1)
+    fg.rotation.y = (rng() - 0.5) * 0.55
+    items.push({fg, phase: i * 1.15, baseScale: 0.85 + rng() * 0.35})
+  }
+  return {
+    root,
+    update(t, intensity = 1.0) {
+      root.visible = intensity > 0.05
+      if (!root.visible) return
+      for (const it of items) {
+        const w = 0.88 + 0.16 * Math.sin(t * 11 + it.phase)
+        const h = (0.78 + 0.34 * Math.sin(t * 15 + it.phase * 1.3)) * intensity
+        it.fg.scale.set(it.baseScale * w * intensity, it.baseScale * h, 1)
+        it.fg.rotation.z = Math.sin(t * 8 + it.phase) * 0.12
+      }
+    },
+  }
+}
+
+export function createSmokePlume(parent, color = 0xf4f2ee, puffs = 6) {
+  const clusters = []
+  const mat = new T.MeshBasicMaterial({color})
+  for (let i = 0; i < puffs; i++) {
+    const cg = group(parent, [0, 0, 0])
+    for (const [ox, oy, oz, r] of [
+      [0, 0, 0, 0.18],
+      [-0.12, -0.04, 0.04, 0.13],
+      [0.12, -0.03, -0.03, 0.125],
+      [0.03, 0.1, 0.02, 0.11],
+    ]) {
+      const s = solid(cg, new T.SphereGeometry(r, 12, 10), mat, [ox, oy, oz], false)
+      s.layers.set(1)
+    }
+    clusters.push(cg)
+  }
+  return {
+    clusters,
+    update(t, visible, baseX = 0, baseY = 1.1, baseZ = -0.05, height = 2.1, speed = 0.42) {
+      clusters.forEach((cg, i) => {
+        cg.visible = visible
+        if (!visible) return
+        const u = (t * speed + i / clusters.length) % 1
+        cg.position.set(
+          baseX + Math.sin(t * 1.6 + i * 1.2) * (0.12 + u * 0.16),
+          baseY + u * height,
+          baseZ + Math.cos(t * 1.1 + i) * 0.06
+        )
+        const grow = Math.sin(Math.min(1, u * 1.15) * Math.PI * 0.85)
+        cg.scale.setScalar(Math.max(0.05, (0.52 + u * 0.85) * grow))
+      })
+    },
+  }
+}
+
+export function createHalfDrumEndCap(radius, mat, x, isLid = false) {
+  // Build an exact closed half-circle shape in YZ plane (never flips like CircleGeometry thetaStart!)
+  const s = new T.Shape()
+  if (isLid) {
+    // Upper dome half: y >= 0
+    s.absarc(0, 0, radius, 0, Math.PI, false)
+  } else {
+    // Lower tub half: y <= 0
+    s.absarc(0, 0, radius, Math.PI, Math.PI * 2, false)
+  }
+  s.closePath()
+  const g = new T.ShapeGeometry(s, 28)
+  // Shape lies in XY; rotate around Y so arc faces +/-X at drum ends
+  const mesh = new T.Mesh(g, mat)
+  mesh.rotation.y = Math.PI / 2
+  mesh.position.set(x, 0, isLid ? radius : 0)
+  mesh.castShadow = true
+  mesh.receiveShadow = true
+  return mesh
+}
+
+export function createHazardDrum(world, pos = [0.85, 0, 0.15]) {
+  const hazard = group(world, pos)
+  const yellowDrum = new T.MeshLambertMaterial({color: 0xf0be32})
+  solid(hazard, new T.CylinderGeometry(0.42, 0.42, 1.25, 28), yellowDrum, [0, 0.625, 0], false)
+  for (const ry of [0.34, 0.92]) {
+    const rib = solid(hazard, new T.TorusGeometry(0.426, 0.024, 8, 28), 0xc9961d, [0, ry, 0], false)
+    rib.rotation.x = Math.PI / 2
+  }
+  // Flat crisp front-facing hazard plaque (curved slightly, ZERO 360-deg stretching!)
+  const plaqueTex = canvasTex(512, 512, (c, w, h) => {
+    c.fillStyle = '#fff9eb'
+    c.fillRect(0, 0, w, h)
+    c.strokeStyle = '#1d2030'
+    c.lineWidth = 22
+    c.strokeRect(18, 18, w - 36, h - 36)
+    c.fillStyle = '#e84d3b'
+    c.beginPath()
+    c.moveTo(w / 2, 74)
+    c.lineTo(w / 2 - 110, 268)
+    c.lineTo(w / 2 + 110, 268)
+    c.closePath()
+    c.fill()
+    c.strokeStyle = '#1d2030'
+    c.lineWidth = 14
+    c.stroke()
+    c.fillStyle = '#ffffff'
+    c.font = '900 116px sans-serif'
+    c.textAlign = 'center'
+    c.fillText('!', w / 2, 245)
+    c.fillStyle = '#1d2030'
+    c.font = '900 72px sans-serif'
+    c.fillText('KIMIA', w / 2, 368)
+    c.fillStyle = '#c93b24'
+    c.font = '900 66px sans-serif'
+    c.fillText('RACUN', w / 2, 446)
+  })
+  const plaqueGeo = new T.CylinderGeometry(0.436, 0.436, 0.56, 20, 1, true, -0.58, 1.16)
+  const plaque = new T.Mesh(plaqueGeo, new T.MeshLambertMaterial({map: plaqueTex}))
+  plaque.position.set(0, 0.63, 0)
+  plaque.rotation.y = -0.18 // face slightly toward hero/camera
+  hazard.add(plaque)
+  return hazard
+}
+
+export function createWoodShelf(parent, y, zFront) {
+  const shelf = group(parent, [0, y, zFront])
+  const woodMat = new T.MeshLambertMaterial({map: planks([1, 1], '#c88d55', 3, '#6d4728')})
+  box(shelf, [1.45, 0.065, 0.52], woodMat, [0, 0, 0.26])
+  return shelf
+}
+
+/**
+ * Draw a heavy comic label strictly clamped inside [margin, 1080 - margin] using real measured text width!
+ * Guarantees ZERO right/left edge clipping regardless of text length or pop-in overshoot.
+ */
+export function drawClampedLabel(c, text, x, y, size = 92, color = '#ffc335', scale = 1, margin = 64) {
+  if (!text || scale <= 0.01) return {x, y}
+  c.save()
+  c.font = `${size}px Label`
+  const rawW = c.measureText(text).width
+  const fit = Math.min(1, (1080 - margin * 2) / Math.max(1, rawW))
+  const effScale = fit * scale
+  const halfW = (rawW * effScale) / 2
+  const cx = Math.max(margin + halfW, Math.min(1080 - margin - halfW, x))
+  const cy = Math.max(150, Math.min(1110, y))
+
+  c.translate(cx, cy)
+  c.scale(effScale, effScale)
+  c.lineJoin = 'round'
+  c.textAlign = 'center'
+  c.lineWidth = size * 0.16
+  c.strokeStyle = '#1f171c'
+  c.fillStyle = color
+  c.strokeText(text, 0, size * 0.4)
+  c.strokeText(text, 0, size * 0.34)
+  c.fillText(text, 0, size * 0.34)
+  c.restore()
+  return {x: cx, y: cy}
+}

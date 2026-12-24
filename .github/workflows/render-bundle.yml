@@ -175,7 +175,7 @@ jobs:
             _bundle/aiquest
             _bundle/package.json
             _bundle/package-lock.json
-            _bundle/shorts/${{ steps.prep.outputs.slug }}/scene.js
+            _bundle/shorts/${{ steps.prep.outputs.slug }}/*.js
             _bundle/shorts/${{ steps.prep.outputs.slug }}/short.json
             _bundle/shorts/${{ steps.prep.outputs.slug }}/voice/words.json
             _bundle/shorts/${{ steps.prep.outputs.slug }}/voice/READ_THIS.txt

@@ -1,0 +1,135 @@
+name: Preview Stills & Selfcheck (~60s)
+
+# Fast visual gate BEFORE any 20-worker 1080p render!
+# Runs selfcheck + captures labeled beat contact sheets (4x4 JPG grid) so AI & user inspect real pixels first.
+on:
+  workflow_dispatch:
+    inputs:
+      slug:
+        description: "Nama folder di why-it-works/shorts/"
+        required: false
+        type: string
+        default: "drumgrill"
+      frames:
+        description: "Daftar frame dipisah koma (kosong = 16 frame merata dari awal s/d akhir)"
+        required: false
+        type: string
+        default: ""
+      width:
+        description: "Lebar still (540 cepat & tajam untuk cek framing/teks)"
+        required: false
+        type: string
+        default: "540"
+
+permissions:
+  contents: read
+
+env:
+  CI: "true"
+  SLUG: ${{ inputs.slug || 'drumgrill' }}
+
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: why-it-works
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Restore or warm node_modules cache
+        uses: actions/cache@v4
+        with:
+          path: why-it-works/node_modules
+          key: why-nm-${{ runner.os }}-v1-${{ hashFiles('why-it-works/package-lock.json') }}
+
+      - name: Install deps
+        run: |
+          pip install -q pillow
+          if [ ! -d node_modules/three ]; then
+            npm ci --no-fund --no-audit
+          fi
+
+      - name: Build story.json & syntax check
+        run: |
+          node --check "shorts/${SLUG}/scene.js"
+          node scripts/story.mjs "$SLUG"
+
+      - name: Run engine selfcheck (cue misses, crashes, wide captions, noisy SFX, stillness)
+        run: |
+          node scripts/render.mjs check "$SLUG" | tee "out/${SLUG}/selfcheck.txt" || true
+
+      - name: Render 16 key beat stills & build preview_sheet.jpg
+        env:
+          FRAMES_IN: ${{ inputs.frames }}
+          W: ${{ inputs.width }}
+        run: |
+          FRAMES_TOTAL=$(jq .frames "out/${SLUG}/story.json")
+          if [ -n "$FRAMES_IN" ]; then
+            LIST="$FRAMES_IN"
+          else
+            LIST=$(python3 - "$FRAMES_TOTAL" <<'PY'
+          import sys
+          total = int(sys.argv[1])
+          n = 16
+          pts = [min(total - 1, round(i * (total - 1) / (n - 1))) for i in range(n)]
+          print(",".join(str(p) for p in pts))
+          PY
+          )
+          fi
+          echo "Capturing frames: $LIST @ ${W}w"
+          node scripts/render.mjs stills "$SLUG" "$LIST" "${W:-540}" "prev_"
+
+          python3 - "$SLUG" "$LIST" <<'PY'
+          import math, sys
+          from pathlib import Path
+          from PIL import Image, ImageDraw
+
+          slug, lst = sys.argv[1], sys.argv[2]
+          d = Path("out") / slug
+          frames = [int(x) for x in lst.split(",") if x.strip()]
+          imgs = [(f, d / f"prev_{f}.jpg") for f in frames if (d / f"prev_{f}.jpg").exists()]
+          if not imgs:
+              raise SystemExit("No preview images generated")
+
+          cols = 4
+          rows = math.ceil(len(imgs) / cols)
+          tw, th = 320, 568
+          pad, hdr = 10, 32
+          canvas = Image.new("RGB", (pad + cols * (tw + pad), hdr + pad + rows * (th + pad)), (15, 20, 30))
+          draw = ImageDraw.Draw(canvas)
+          draw.text((pad, 9), f"PREVIEW STILLS — {slug} ({len(imgs)} key frames, inspect BEFORE final 1080p!)", fill=(240, 245, 255))
+
+          for i, (f, fp) in enumerate(imgs):
+              im = Image.open(fp).convert("RGB")
+              im.thumbnail((tw, th))
+              r, c = divmod(i, cols)
+              bx = pad + c * (tw + pad)
+              by = hdr + pad + r * (th + pad)
+              canvas.paste(im, (bx + (tw - im.width) // 2, by + (th - im.height) // 2))
+              draw.rectangle([bx, by, bx + 118, by + 20], fill=(0, 0, 0))
+              draw.text((bx + 5, by + 4), f"f={f} ({f/60:.1f}s)", fill=(255, 230, 110))
+
+          out_p = d / "preview_sheet.jpg"
+          canvas.save(out_p, quality=90)
+          print(f"Saved {out_p} ({len(imgs)} tiles)")
+          PY
+
+      - name: Upload preview sheet & selfcheck
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-stills
+          path: |
+            why-it-works/out/${{ env.SLUG }}/preview_sheet.jpg
+            why-it-works/out/${{ env.SLUG }}/prev_*.jpg
+            why-it-works/out/${{ env.SLUG }}/selfcheck.txt
+          retention-days: 3

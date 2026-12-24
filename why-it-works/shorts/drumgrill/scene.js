@@ -3,6 +3,7 @@ import {group, box, rod, rounded, solid, outline, lights, aim, projected, label,
 import {grass, planks, dirt, paving, metal} from './paint.js'
 import {person} from './person.js'
 import {keys, linear, ease, ramp, mix, pulse, spring} from './timing.js'
+import {createOrganicFlameCluster, createSmokePlume, createHalfDrumEndCap, createHazardDrum, drawClampedLabel} from './parts.js'
 
 // Drum Pemanggang — built on the exact why-it-works-shorts engine:
 // screen-space MSAA ink pass, 2-bone analytical IK person(), painted textures,
@@ -193,30 +194,27 @@ export function build(world, story) {
   const lidMat  = new T.MeshLambertMaterial({color: 0x7b8896, side: T.DoubleSide})
   const body = group(grill, [0, R, 0])
 
-  // Bottom half-cylinder barrel
+  // Bottom half-cylinder barrel + exact ShapeGeometry semicircular end caps (zero V-shape flip!)
   const halfGeo = new T.CylinderGeometry(R, R, LEN, 28, 1, false, 0, Math.PI)
   halfGeo.rotateZ(Math.PI / 2)
   halfGeo.rotateX(Math.PI / 2)
   const bottomShell = solid(body, halfGeo, drumMat, [0, 0, 0], false)
-  // End caps (bottom half discs)
-  const capGeo = new T.CircleGeometry(R, 28, Math.PI, Math.PI)
-  const capL = solid(body, capGeo, drumMat, [-LEN / 2, 0, 0], false); capL.rotation.y = -Math.PI / 2
-  const capR = solid(body, capGeo, drumMat, [ LEN / 2, 0, 0], false); capR.rotation.y =  Math.PI / 2
+  body.add(createHalfDrumEndCap(R, drumMat, -LEN / 2, false))
+  body.add(createHalfDrumEndCap(R, drumMat,  LEN / 2, false))
 
   // Cut rim bars (crisp visual edge where drum was split lengthwise)
   for (const rz of [-R, R]) {
     box(body, [LEN + 0.02, 0.035, 0.035], 0xcfd7e0, [0, 0, rz], 0x1d2030)
   }
 
-  // Hinged top lid (pivots EXACTLY around rear seam z = -R!)
+  // Hinged top lid (pivots EXACTLY around rear seam z = -R!) + exact upper half-disc caps
   const lidPivot = group(body, [0, 0, -R])
   const lidGeo = new T.CylinderGeometry(R, R, LEN, 28, 1, false, 0, Math.PI)
   lidGeo.rotateZ(Math.PI / 2)
   lidGeo.rotateX(-Math.PI / 2)
   const lidShell = solid(lidPivot, lidGeo, lidMat, [0, 0, R], false)
-  const lcapGeo = new T.CircleGeometry(R, 28, 0, Math.PI)
-  const lcapL = solid(lidPivot, lcapGeo, lidMat, [-LEN / 2, 0, R], false); lcapL.rotation.y = -Math.PI / 2
-  const lcapR = solid(lidPivot, lcapGeo, lidMat, [ LEN / 2, 0, R], false); lcapR.rotation.y =  Math.PI / 2
+  lidPivot.add(createHalfDrumEndCap(R, lidMat, -LEN / 2, true))
+  lidPivot.add(createHalfDrumEndCap(R, lidMat,  LEN / 2, true))
 
   // Rear hinges (2 folding plates)
   const hinges = group(body, [0, 0, -R - 0.03])
@@ -267,16 +265,8 @@ export function build(world, story) {
     ashPuffs.push(p)
   }
 
-  // Stylized flame cluster (clean layered toon cones)
-  const flames = group(body, [0, -0.14, 0])
-  const flameEls = []
-  for (let i = 0; i < 9; i++) {
-    const fg = group(flames, [(i - 4) * 0.16, 0, (i % 2 ? -1 : 1) * 0.12])
-    const outer = solid(fg, new T.ConeGeometry(0.11 + (i % 3) * 0.02, 0.42 + (i % 2) * 0.1, 7), new T.MeshBasicMaterial({color: 0xff6b26}), [0, 0.21, 0], false)
-    const inner = solid(fg, new T.ConeGeometry(0.06, 0.25, 7), new T.MeshBasicMaterial({color: 0xffd147}), [0, 0.14, 0.01], false)
-    outer.layers.set(1); inner.layers.set(1)
-    flameEls.push({fg, phase: i * 1.1})
-  }
+  // Organic curved multi-layer toon flame cluster (replaces raw triangles!)
+  const flames = createOrganicFlameCluster(body, 9, 1.24)
   // Grass fire ring (before legs are welded)
   const grassFire = group(world, [0, 0.02, 0])
   const gFlameEls = []
@@ -363,21 +353,10 @@ export function build(world, story) {
   const needlePivot = group(therm, [0, 0, 0.042])
   box(needlePivot, [0.018, 0.1, 0.008], new T.MeshBasicMaterial({color: 0xd93829}), [0, 0.04, 0], false)
 
-  // Chemical hazard drum (warning finale)
-  const hazard = group(world, [0.9, 0, 0.15])
-  const hazMat = new T.MeshLambertMaterial({map: makeLabelTex('#f2c43d', '#1d2030', 'KIMIA', 'RACUN')})
-  solid(hazard, new T.CylinderGeometry(0.42, 0.42, 1.25, 24), [hazMat, 0xe0b231, 0x333742], [0, 0.625, 0], false)
-  for (const ry of [0.35, 0.9]) {
-    const rib = solid(hazard, new T.TorusGeometry(0.425, 0.024, 8, 24), 0xc99c22, [0, ry, 0], false)
-    rib.rotation.x = Math.PI / 2
-  }
+  // Chemical hazard drum with flat front plaque decal (zero 360° wrapping!)
+  const hazard = createHazardDrum(world, [0.9, 0, 0.15])
   const hazardShadow = contact(world, 0.72, [0.9, 0, 0.15], 0.28)
-  const toxPuffs = []
-  for (let i = 0; i < 6; i++) {
-    const p = solid(hazard, new T.IcosahedronGeometry(0.14 + i * 0.02, 1), new T.MeshBasicMaterial({color: 0x76c949}), [0, 1.35 + i * 0.24, 0], false)
-    p.layers.set(1)
-    toxPuffs.push(p)
-  }
+  const toxPlume = createSmokePlume(hazard, 0x76c949, 5)
 
   // Secondary inset stage: oversized spinning bimetal coil for thermometer cutaway!
   const coilCam = new T.PerspectiveCamera(36, 630 / 540, 0.1, 50)
@@ -395,13 +374,8 @@ export function build(world, story) {
   const insetNeedle = group(coilBox, [0, 0, 0.12])
   box(insetNeedle, [0.06, 0.85, 0.04], 0xe84d3b, [0, 0.35, 0], false)
 
-  // Cartoon smoke puffs
-  const smoke = []
-  for (let i = 0; i < 6; i++) {
-    const p = solid(world, new T.SphereGeometry(0.18 + i * 0.035, 10, 8), new T.MeshBasicMaterial({color: 0xf4f2ee}), [0, 0, 0], false)
-    p.layers.set(1)
-    smoke.push(p)
-  }
+  // Multi-lobe billowing cartoon smoke plume
+  const smokePlume = createSmokePlume(world, 0xf4f2ee, 6)
 
   // =========================================================
   // REAL 2-BONE IK CHARACTERS (person.js)
@@ -479,10 +453,10 @@ export function build(world, story) {
       buddy1.root.visible = false; buddy2.root.visible = false
       torch.visible = false; sparkBall.visible = false; drill.visible = false
       plate.visible = false; heroSteak.sg.visible = false
-      grassFire.visible = false; flames.visible = false
+      grassFire.visible = false
       drumMat.transparent = false; drumMat.opacity = 1; lidMat.transparent = false; lidMat.opacity = 1
-      drumMat.color.setHex(t < tPaint ? 0x7b8896 : 0x2e333c)
-      lidMat.color.setHex(t < tPaint ? 0x7b8896 : 0x2e333c)
+      drumMat.color.setHex(t < tPaint ? 0x7b8896 : 0x363d48)
+      lidMat.color.setHex(t < tPaint ? 0x7b8896 : 0x363d48)
 
       // Progressive drum assembly driven by spoken words!
       const legLift = t >= tWeld1 ? ease(t, tWeld1, tLegs) : 0
@@ -526,25 +500,15 @@ export function build(world, story) {
         lidMat.color.lerp(new T.Color(0xc93b24), 0.72 + hp * 0.18)
       }
 
-      // Flames & smoke motion (always alive when lit)
+      // Organic flames & clustered billowing smoke
       const fireOn = t >= tCoal && t < tWarn
-      flames.visible = fireOn
-      if (fireOn) {
-        const dim = t >= tClose && t < tAir ? 0.25 : 1.0
-        for (const f of flameEls) {
-          f.fg.scale.set(dim * (0.9 + 0.2 * Math.sin(t * 14 + f.phase)), dim * (0.75 + 0.38 * Math.sin(t * 18 + f.phase * 1.3)), dim)
-        }
-      }
+      const dim = t >= tClose && t < tAir ? 0.28 : 1.0
+      flames.update(t, fireOn ? dim : 0)
       grassFire.visible = t >= tBurn - 0.2 && t < tLegs
       if (grassFire.visible) {
         for (const g of gFlameEls) g.c.scale.set(1, 0.75 + 0.4 * Math.sin(t * 16 + g.phase), 1)
       }
-      smoke.forEach((p, i) => {
-        p.visible = fireOn && !(t >= tClose && t < tAir)
-        const u = ((t * 0.45 + i / smoke.length) % 1)
-        p.position.set(Math.sin(t * 1.6 + i) * 0.22, body.position.y + 0.5 + u * 2.2, -0.05)
-        p.scale.setScalar((0.55 + u * 0.9) * (1 - u * 0.35))
-      })
+      smokePlume.update(t, fireOn && !(t >= tClose && t < tAir), 0, body.position.y + 0.52, -0.05, 2.05, 0.4)
       ashPuffs.forEach((p, i) => {
         p.visible = t >= tAshCan - 0.2 && t < tClose
         const u = ((t * 1.4 + i / ashPuffs.length) % 1)
@@ -576,39 +540,39 @@ export function build(world, story) {
       let cam = [2.6, 2.2, 5.2, 0, 0.9, 0], fov = 38, focus = [0, 0.9, 0], span = 3.5
 
       if (t < tLift) {
-        // BEAT 1: Throw steak -> bounces off closed drum -> split lengthwise!
+        // BEAT 1: Pull back slightly so hero + full drum + steak arc ALL sit cleanly inside frame!
         hero.set({
-          pelvis: [-1.45, 0.95, 0.7], yaw: -0.35, lean: 0.12 + pulse(t, tBounce - 0.2, tBounce + 0.2) * 0.2,
-          head: [0, 0.15, 0],
+          pelvis: [-1.18, 0.95, 0.55], yaw: -0.28, lean: 0.12 + pulse(t, tBounce - 0.2, tBounce + 0.2) * 0.2,
+          head: [0, 0.12, 0],
           hands: {
-            R: t < tBounce ? [-0.65, 1.2 + Math.sin(t * 4) * 0.12, 0.45] : [-0.85, 1.38, 0.65],
-            L: [-1.25, 0.92, 0.92],
+            R: t < tBounce ? [-0.52, 1.2 + Math.sin(t * 4) * 0.12, 0.35] : [-0.68, 1.38, 0.55],
+            L: [-1.05, 0.92, 0.78],
           },
         })
-        heroShadow.position.set(-1.45, 0, 0.7)
+        heroShadow.position.set(-1.18, 0, 0.55)
         if (t >= tBounce - 0.65 && t < tCut) {
           heroSteak.sg.visible = true
-          const p = keys(t, [[tBounce - 0.65, -0.75, 1.35, 0.35], [tBounce, 0, R * 2 + 0.08, 0.05], [tBounce + 0.45, 0.45, 1.65, 0.95], [tCut, 0.8, 0.08, 1.65]])
+          const p = keys(t, [[tBounce - 0.65, -0.62, 1.35, 0.3], [tBounce, 0, R * 2 + 0.08, 0.05], [tBounce + 0.45, 0.45, 1.65, 0.95], [tCut, 0.8, 0.08, 1.65]])
           heroSteak.sg.position.set(...p)
           heroSteak.sg.rotation.set(t * 6, t * 3, 0)
         }
         cam = keys(t, [
-          [0, 2.9, 2.1, 5.4, -0.25, 0.8, 0.15],
-          [tBounce, 1.7, 1.9, 4.4, -0.1, 0.88, 0.05],
-          [tLid, 2.4, 2.4, 4.7, 0.0, 0.95, 0.0],
+          [0, 2.35, 2.45, 6.9, -0.32, 0.85, 0.15],
+          [tBounce, 1.85, 2.25, 5.9, -0.22, 0.92, 0.05],
+          [tLid, 2.35, 2.55, 6.1, -0.1, 0.98, 0.0],
         ])
-        fov = 39
+        fov = 40
       } else if (t < tCoal) {
-        // BEAT 2: Rear 3/4 hinge shot (hero exits frame after lid drops so hinge mechanism is crystal clear!)
+        // BEAT 2: Clean rear 3/4 hinge shot pulled back enough to show full lid & both folding plates!
         hero.root.visible = t < tDrop + 0.6; heroShadow.visible = hero.root.visible
-        hero.set({pelvis: [-1.2, 0.95, 0.85], yaw: -0.4, lean: 0.25, hands: {R: [-0.45, 1.25, 0.45], L: [-0.85, 1.15, 0.65]}})
-        heroShadow.position.set(-1.2, 0, 0.85)
+        hero.set({pelvis: [-1.15, 0.95, 0.85], yaw: -0.4, lean: 0.25, hands: {R: [-0.45, 1.25, 0.45], L: [-0.85, 1.15, 0.65]}})
+        heroShadow.position.set(-1.15, 0, 0.85)
         cam = keys(t, [
-          [tLift, 2.4, 2.4, 4.7, 0, 0.95, 0],
-          [tDrop + 0.5, 2.3, 1.55, -3.1, 0, 0.72, -0.45],
-          [tCoal, 1.85, 1.35, -2.5, 0, 0.72, -0.45],
+          [tLift, 2.35, 2.55, 6.1, 0, 0.95, 0],
+          [tDrop + 0.5, 2.95, 2.05, -3.5, 0, 0.78, -0.38],
+          [tCoal, 2.55, 1.85, -3.15, 0, 0.78, -0.38],
         ])
-        focus = [0, 0.7, -0.4]; span = 2.4
+        focus = [0, 0.78, -0.38]; span = 3.2
       } else if (t < tGlow) {
         // BEAT 3: Grass burns -> hero crouches & welds 4 legs!
         torch.visible = t >= tWeld1 - 0.1
@@ -740,11 +704,7 @@ export function build(world, story) {
         const dropY = (1 - spring(t, tWarn, 0.45)) * 2.8
         hazard.position.set(0.85, dropY, 0.15)
         hazardShadow.position.set(0.85, 0, 0.15)
-        for (let i = 0; i < toxPuffs.length; i++) {
-          const u = ((t * 0.5 + i / toxPuffs.length) % 1)
-          toxPuffs[i].position.set(Math.sin(t * 2 + i) * 0.18, 1.35 + u * 1.5, 0)
-          toxPuffs[i].scale.setScalar(0.6 + u * 0.65)
-        }
+        toxPlume.update(t, true, 0, 1.3, 0, 1.55, 0.5)
         const jump = ease(t, tWarn, tWarn + 0.7)
         const hx = mix(-0.15, -1.05, jump)
         hero.set({
@@ -769,15 +729,12 @@ export function build(world, story) {
       aim(sun, focus, span)
     },
     overlay(c, t, camera, inset) {
-      const clampX = (x) => Math.max(190, Math.min(890, x))
-      const clampY = (y) => Math.max(210, Math.min(1080, y))
       const call = (txt, obj, offset, tStart, dur = 1.65, color = '#ffc335', sz = 92) => {
         if (t < tStart || t > tStart + dur) return
         const [px, py] = projected(obj, camera, offset)
-        const lx = clampX(px), ly = clampY(py - 260)
         const sc = pop(t, tStart)
-        label(c, txt, lx, ly, sz, color, sc)
-        if (sc > 0.55) arrow(c, [lx, ly + 56], [Math.max(80, Math.min(1000, px)), Math.max(120, Math.min(1160, py))], color, 18)
+        const pos = drawClampedLabel(c, txt, px, py - 260, sz, color, sc, 72)
+        if (sc > 0.55) arrow(c, [pos.x, pos.y + 56], [Math.max(80, Math.min(1000, px)), Math.max(120, Math.min(1160, py))], color, 18)
       }
 
       call('TUTUP', lidShell, [0, 0.45, 0], tLid - 0.1)
@@ -807,10 +764,10 @@ export function build(world, story) {
         label(c, 'KUMPARAN', 540, 710, 74, '#ffc335', pop(t, tCoil))
       }
 
-      // Warning badge on finale
+      // Warning badge on finale (width-clamped: NEVER clips off right edge!)
       if (t >= tWarn) {
         const [hx, hy] = projected(hazard, camera, [0, 1.35, 0])
-        label(c, 'BAHAYA!', clampX(hx), clampY(hy - 280), 108, '#ff5c4d', pop(t, tWarn))
+        drawClampedLabel(c, 'BAHAYA!', hx, hy - 280, 108, '#ff5c4d', pop(t, tWarn), 72)
       }
     },
   }
