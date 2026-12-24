@@ -81,6 +81,7 @@ Read the relevant `SKILL.md` before executing each phase:
 - `vfx/toon-particles.js` & `overlays/explainer-hud.js` — Deterministic particles, badges & analog gauges.
 
 ## GitHub Actions Cloud Workflows (`.github/workflows/`)
+- **`preview-stills.yml`** — **Mandatory fast pre-render visual gate (~1 min)**: runs `selfcheck` + renders 16 key beat frames into labeled `preview_sheet.jpg` **before** any 20-worker 1080p render.
 - **`render-bundle.yml`** — **Hybrid `render-release`-style 20-worker Render Server** (`plan → render (20) → stitch` with `node_modules` cache, lean `render-bundle` + `stitch-bundle`, **`qa_audit.py` + `motion_strip.png`**, supports **`mode=release-zip`** OR **`mode=repo-why`**).
 - `render-why.yml` — Renders any `why-it-works/shorts/<slug>` short directly with `drum_pemanggang.wav` / Release audio.
 - `mp3-to-video.yml` — End-to-end parallel MP3 → Whisper → Three.js render → MP4 using user's original MP3.
