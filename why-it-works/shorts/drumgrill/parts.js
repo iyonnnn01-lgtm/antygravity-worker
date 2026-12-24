@@ -94,24 +94,66 @@ export function createSmokePlume(parent, color = 0xf4f2ee, puffs = 6) {
   }
 }
 
-export function createHalfDrumEndCap(radius, mat, x, isLid = false) {
-  // Build an exact closed half-circle shape in YZ plane (never flips like CircleGeometry thetaStart!)
+/**
+ * Exact closed half-cylinder shell (bottom tub or top lid) extruded from a single 2D arc.
+ * Mathematically GUARANTEED to seal flush with zero flipped end-caps or detached pivots!
+ * Axis runs along X (`[-len/2, +len/2]`). Flat cut seam lies EXACTLY at `y = 0`.
+ * - isLid=false -> lower half (y <= 0, curved belly down)
+ * - isLid=true  -> upper half (y >= 0, curved dome up)
+ */
+export function createHalfBarrelMesh(radius, len, mat, isLid = false, wall = 0.032) {
   const s = new T.Shape()
+  const rOut = radius
+  const rIn = Math.max(0.05, radius - wall)
   if (isLid) {
-    // Upper dome half: y >= 0
-    s.absarc(0, 0, radius, 0, Math.PI, false)
+    // Upper dome arch: YZ cross-section (drawn in XY, rotated so X becomes drum length)
+    s.absarc(0, 0, rOut, 0, Math.PI, false)
+    s.lineTo(-rIn, 0)
+    s.absarc(0, 0, rIn, Math.PI, 0, true)
+    s.closePath()
   } else {
-    // Lower tub half: y <= 0
-    s.absarc(0, 0, radius, Math.PI, Math.PI * 2, false)
+    // Lower tub trough
+    s.absarc(0, 0, rOut, Math.PI, Math.PI * 2, false)
+    s.lineTo(rIn, 0)
+    s.absarc(0, 0, rIn, Math.PI * 2, Math.PI, true)
+    s.closePath()
   }
+  const shellGeo = new T.ExtrudeGeometry(s, {depth: len, bevelEnabled: false, curveSegments: 24})
+  shellGeo.translate(0, 0, -len / 2)
+  shellGeo.rotateY(Math.PI / 2) // extrude depth now runs along X axis!
+
+  const g = new T.Group()
+  const shell = new T.Mesh(shellGeo, mat)
+  shell.castShadow = true
+  shell.receiveShadow = true
+  g.add(shell)
+
+  // Solid semicircular end caps using the EXACT same arc math & rotation!
+  const capShape = new T.Shape()
+  if (isLid) capShape.absarc(0, 0, rOut, 0, Math.PI, false)
+  else capShape.absarc(0, 0, rOut, Math.PI, Math.PI * 2, false)
+  capShape.closePath()
+  const capGeo = new T.ShapeGeometry(capShape, 24)
+  capGeo.rotateY(Math.PI / 2)
+  for (const ex of [-len / 2, len / 2]) {
+    const cap = new T.Mesh(capGeo, mat)
+    cap.position.x = ex
+    cap.castShadow = true
+    cap.receiveShadow = true
+    g.add(cap)
+  }
+  return g
+}
+
+export function createHalfDrumEndCap(radius, mat, x, isLid = false) {
+  const s = new T.Shape()
+  if (isLid) s.absarc(0, 0, radius, 0, Math.PI, false)
+  else s.absarc(0, 0, radius, Math.PI, Math.PI * 2, false)
   s.closePath()
-  const g = new T.ShapeGeometry(s, 28)
-  // Shape lies in XY; rotate around Y so arc faces +/-X at drum ends
+  const g = new T.ShapeGeometry(s, 24)
+  g.rotateY(Math.PI / 2)
   const mesh = new T.Mesh(g, mat)
-  mesh.rotation.y = Math.PI / 2
-  mesh.position.set(x, 0, isLid ? radius : 0)
-  mesh.castShadow = true
-  mesh.receiveShadow = true
+  mesh.position.set(x, 0, 0)
   return mesh
 }
 

@@ -3,7 +3,7 @@ import {group, box, rod, rounded, solid, outline, lights, aim, projected, label,
 import {grass, planks, dirt, paving, metal} from './paint.js'
 import {person} from './person.js'
 import {keys, linear, ease, ramp, mix, pulse, spring} from './timing.js'
-import {createOrganicFlameCluster, createSmokePlume, createHalfDrumEndCap, createHazardDrum, drawClampedLabel} from './parts.js'
+import {createOrganicFlameCluster, createSmokePlume, createHalfBarrelMesh, createHazardDrum, drawClampedLabel} from './parts.js'
 
 // Drum Pemanggang — built on the exact why-it-works-shorts engine:
 // screen-space MSAA ink pass, 2-bone analytical IK person(), painted textures,
@@ -194,27 +194,21 @@ export function build(world, story) {
   const lidMat  = new T.MeshLambertMaterial({color: 0x7b8896, side: T.DoubleSide})
   const body = group(grill, [0, R, 0])
 
-  // Bottom half-cylinder barrel + exact ShapeGeometry semicircular end caps (zero V-shape flip!)
-  const halfGeo = new T.CylinderGeometry(R, R, LEN, 28, 1, false, 0, Math.PI)
-  halfGeo.rotateZ(Math.PI / 2)
-  halfGeo.rotateX(Math.PI / 2)
-  const bottomShell = solid(body, halfGeo, drumMat, [0, 0, 0], false)
-  body.add(createHalfDrumEndCap(R, drumMat, -LEN / 2, false))
-  body.add(createHalfDrumEndCap(R, drumMat,  LEN / 2, false))
+  // Bottom half-cylinder barrel + Hinged top lid built from EXACT ExtrudeGeometry arc math!
+  // Zero flipped end-caps, zero detached handles/vents! Flat seam is strictly at y = 0.
+  const bottomShell = createHalfBarrelMesh(R, LEN, drumMat, false, 0.032)
+  body.add(bottomShell)
 
   // Cut rim bars (crisp visual edge where drum was split lengthwise)
   for (const rz of [-R, R]) {
     box(body, [LEN + 0.02, 0.035, 0.035], 0xcfd7e0, [0, 0, rz], 0x1d2030)
   }
 
-  // Hinged top lid (pivots EXACTLY around rear seam z = -R!) + exact upper half-disc caps
+  // Hinged top lid (pivots EXACTLY around rear seam z = -R!)
   const lidPivot = group(body, [0, 0, -R])
-  const lidGeo = new T.CylinderGeometry(R, R, LEN, 28, 1, false, 0, Math.PI)
-  lidGeo.rotateZ(Math.PI / 2)
-  lidGeo.rotateX(-Math.PI / 2)
-  const lidShell = solid(lidPivot, lidGeo, lidMat, [0, 0, R], false)
-  lidPivot.add(createHalfDrumEndCap(R, lidMat, -LEN / 2, true))
-  lidPivot.add(createHalfDrumEndCap(R, lidMat,  LEN / 2, true))
+  const lidShell = createHalfBarrelMesh(R, LEN, lidMat, true, 0.032)
+  lidShell.position.set(0, 0, R)
+  lidPivot.add(lidShell)
 
   // Rear hinges (2 folding plates)
   const hinges = group(body, [0, 0, -R - 0.03])
@@ -292,7 +286,7 @@ export function build(world, story) {
   const ventBot = makeVent()
   body.add(ventBot.vg); ventBot.vg.position.set(LEN / 2 + 0.02, -0.18, 0.08); ventBot.vg.rotation.y = Math.PI / 2
   const ventTop = makeVent()
-  lidPivot.add(ventTop.vg); ventTop.vg.position.set(0.45, 0.44, R + 0.25); ventTop.vg.rotation.x = -0.7
+  lidPivot.add(ventTop.vg); ventTop.vg.position.set(0.45, 0.45, R + 0.39); ventTop.vg.rotation.x = -0.72
 
   // Internal grate rods + ribs
   const grate = group(body, [0, -0.02, 0])
@@ -343,8 +337,8 @@ export function build(world, story) {
   const shelfPlate = plate.clone()
   shelf.add(shelfPlate); shelfPlate.position.set(-0.28, 0.035, 0.28)
 
-  // Lid thermometer dial
-  const therm = group(lidPivot, [0.0, 0.36, R + 0.34])
+  // Lid thermometer dial (sits cleanly outside R=0.56 dome)
+  const therm = group(lidPivot, [0.0, 0.43, R + 0.42])
   therm.rotation.x = -0.62
   const dialBody = solid(therm, new T.CylinderGeometry(0.16, 0.16, 0.06, 20), 0xd8dfe6, [0, 0, 0], false)
   dialBody.rotation.x = Math.PI / 2
@@ -713,8 +707,8 @@ export function build(world, story) {
         })
         heroShadow.position.set(hx, 0, 0.25)
         cam = keys(t, [
-          [tWarn, 0.35, 2.2, 5.2, 0.1, 1.0, 0.1],
-          [end, 0.55, 2.7, 7.2, 0.0, 1.05, 0.1],
+          [tWarn, 0.35, 2.2, 5.6, -0.15, 1.0, 0.1],
+          [end, 0.35, 2.65, 7.6, -0.25, 1.05, 0.1],
         ])
         fov = 40; focus = [0.2, 0.9, 0.1]; span = 5.0
       }
@@ -746,7 +740,7 @@ export function build(world, story) {
       call('JERUJI', grate, [0, 0.05, 0], tGrate - 0.1)
       call('RODA', wheels, [0.64, 0.25, 0.48], tWheel - 0.1)
       call('RAK', shelf, [0, 0.1, 0.3], tShelf - 0.1)
-      call('TERMOMETER', therm, [0, 0.15, 0], tTherm - 0.15, 1.8, '#ffc335', 74)
+      call('TERMOMETER', therm, [0, 0.15, 0], tTherm - 0.15, Math.max(0.5, (tWarn - 0.15) - (tTherm - 0.15)), '#ffc335', 74)
 
       // Airflow arrows during X-Ray ventilation beat
       if (t >= tAir && t < tBurnt) {
