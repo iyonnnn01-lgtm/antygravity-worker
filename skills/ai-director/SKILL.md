@@ -93,6 +93,7 @@ When critiquing `storyboard_sheet.png`, `qa_grid.png`, or `motion_strip.png`, sc
 5. **World-space `handAnchor` for props/tools**: Sync held tools via `rightHand.getWorldPosition()`; keep carried trays/plates level (`rotation.set(0, 0, 0)`).
 6. **Keep camera strictly inside stage bounds**: Verify rear-angle `z` stays inside fences/walls (e.g. fence at `z = -4.8` → camera `z >= -3.8`) and worm's-eye shots stay above `groundY + 0.40`.
 7. **Always inspect `motion_strip.png` (`0.25 s`)**, not just `qa_grid.png` (8 static frames miss callout `scale=0` flicker, stuck poses, and teleport pops).
+8. **Start callout pop-in scale above `0` (`>= 0.85`)** with `1.05×` overshoot and `1.52 s` median hold (`MOTION.md`) so transitions never blink invisible.
 9. **MANDATORY Cloud Preview Gate (`preview-stills.yml`) before 1080p render**: On Termux/headless machines without local GPU, **never** dispatch a 20-worker 1080p render blindly. Run `.github/workflows/preview-stills.yml` first (~7s render, ~1 min total) to inspect `preview_sheet.jpg` + `selfcheck.txt` (`problems: [], still: [], cueMisses: []`).
 10. **Exact `ExtrudeGeometry` half-shells & `measureText` label clamps**: Build split cylindrical barrels/lids from a single 2D arc (`createHalfBarrelMesh()` in `parts.js`) so end-caps/handles never detach or flip into V-fins; mount cylindrical warning signs as curved front plaques (never 360° wraps); clamp EVERY comic label using `c.measureText()` (`drawClampedLabel()`) so text never clips off the 1080px edges.
 
