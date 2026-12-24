@@ -89,15 +89,18 @@ jobs:
           echo "Capturing frames: $LIST @ ${W}w"
           node scripts/render.mjs stills "$SLUG" "$LIST" "${W:-540}" "prev_"
 
-          python3 - "$SLUG" "$LIST" <<'PY'
-          import math, sys
+          python3 - "$SLUG" <<'PY'
+          import math, re, sys
           from pathlib import Path
           from PIL import Image, ImageDraw
 
-          slug, lst = sys.argv[1], sys.argv[2]
+          slug = sys.argv[1]
           d = Path("out") / slug
-          frames = [int(x) for x in lst.split(",") if x.strip()]
-          imgs = [(f, d / f"prev_{f}.jpg") for f in frames if (d / f"prev_{f}.jpg").exists()]
+          def frame_key(p: Path) -> int:
+              m = re.search(r"_f(\d+)\.jpg$", p.name)
+              return int(m.group(1)) if m else 0
+          files = sorted(d.glob("prev_*.jpg"), key=frame_key)
+          imgs = [(frame_key(p), p) for p in files]
           if not imgs:
               raise SystemExit("No preview images generated")
 
