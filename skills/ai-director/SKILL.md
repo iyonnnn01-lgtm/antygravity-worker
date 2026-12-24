@@ -85,7 +85,17 @@ When critiquing `storyboard_sheet.png`, `qa_grid.png`, or `motion_strip.png`, sc
 ## 4. Universal Directing Prompt (Copy-Paste to ANY AI)
 > "You are the Film Director for this vertical explainer Short. Read `STYLE.md`, `MOTION.md`, `threejs-kit/director/shot-library.json`, `transcript.json`, and `emphasis.json`. First output ONLY a `shot_sheet.json` varying camera axis/elevation every beat (use `exit frame` on pure mechanical/X-ray beats, sync cuts/callouts to `emphasis_peaks` with `-100 ms` visual lead, hold yellow callouts `1.52 s` with `1.05×` pop-in). After I approve the shot sheet, implement using `threejs-kit/` modules, run `scripts/check_framing_occlusion.py`, and critique `storyboard_sheet.png` using the 5-aspect rubric in `skills/ai-director/SKILL.md`."
 
-## 5. Optional Tool Exposure for Exact 3D Head-Occlusion Checking
+## 5. Anti-Regression Rules (Lessons Learned — Never Repeat!)
+1. **Clamp `findIndex` at end-of-video**: When applying `tCue = t + 0.1` (`-100 ms` lead), `BEATS.findIndex(b => tCue >= b.t0 && tCue < b.t1)` returns `-1` at the final frame! **Never do `Math.max(0, idx)`** (it flashes Beat 0 at the end!). Always clamp to `BEATS.length - 1` when `tCue >= BEATS[BEATS.length - 1].t0`.
+2. **Never park a mascot behind a lid/smoke/box**: Always offset the hero laterally at a clean 3/4 angle so face & hands stay unobstructed next to active props and rising smoke plumes.
+3. **Never park the hero on one side across beats**: Vary camera axis & elevation every beat, and **exit frame (`0% human`)** on pure mechanical, under-prop, and X-ray cutaway beats.
+4. **Reset ALL transient states at top of `window.__renderAt(t)`**: Explicitly reset `.visible`, `.scale`, `.rotation`, `.transparent`, `.opacity`, and `.depthWrite` every frame so 20-shard parallel rendering never leaks state between shards.
+5. **World-space `handAnchor` for props/tools**: Sync held tools via `rightHand.getWorldPosition()`; keep carried trays/plates level (`rotation.set(0, 0, 0)`).
+6. **Keep camera strictly inside stage bounds**: Verify rear-angle `z` stays inside fences/walls (e.g. fence at `z = -4.8` → camera `z >= -3.8`) and worm's-eye shots stay above `groundY + 0.40`.
+7. **Always inspect `motion_strip.png` (`0.25 s`)**, not just `qa_grid.png` (8 static frames miss callout `scale=0` flicker, stuck poses, and teleport pops).
+8. **Start callout pop-in scale above `0` (`>= 0.85`)** with `1.05×` overshoot and `1.52 s` median hold (`MOTION.md`) so transitions never blink invisible.
+
+## 6. Optional Tool Exposure for Exact 3D Head-Occlusion Checking
 To enable automatic `HEAD_OCCLUDED` / `SUBJECT_CLIPPED` detection inside `check_framing_occlusion.py`, expose a tiny helper in your scene JS:
 ```js
 window.__getSubjectBounds = () => ({

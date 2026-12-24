@@ -44,6 +44,14 @@ Look closely at EVERY tile in `qa_grid.png` and hunt for **image/3D bugs** that 
 - Missing audio, dead silence (`mean_volume_db < -50`), or clipping (`max_volume_db > -0.1`).
 - Frozen/stuck animation (`__renderAt` not advancing properly).
 
+### E. Mandatory Regression Checks (Known Past Bugs!)
+- **Last-frame wrap-to-Beat-0 check**: Always inspect the **last tile** of `qa_grid.png` — verify it matches the *ending* beat, NOT Beat 0 flashing back because of `t + AUDIO_LEAD_S >= duration`.
+- **Dense `motion_strip.png` (`0.25 s`) check**: Verify zero `scale=0` callout blinks, zero static frozen stretches (`static=0`), and zero unexplained jumps (`jumps=[]`).
+- **Smoke/lid occlusion check**: Verify the hero's face & hands aren't hidden behind closed lids, tall props, or thick white smoke plumes.
+- **Behind-wall/fence & ground clipping check**: Verify rear shots stay inside fences/walls and worm's-eye shots stay above `groundY + 0.40`.
+- **Held-tool attachment check**: Verify tools (torch, drill, spray can, plate) are visibly anchored to the character's hand and carried trays remain level.
+- **Measured style parity**: Verify against `STYLE.md` + `MOTION.md` + `CRAFT.md` (ink `#191413`, caption centered **`Y = 68.7%`**, callout hold **`~1.52 s`**).
+
 ## Step 3 — Return Structured Verdict
 Write your verdict concisely:
 - **Verdict**: `PASS` | `NEEDS_FIX` | `FAIL`
