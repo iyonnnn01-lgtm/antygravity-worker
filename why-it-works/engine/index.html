@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Why It Works Shorts: frame review</title>
+<style>
+@font-face{font-family:Speech;src:url(/speech.woff2)}
+@font-face{font-family:Label;src:url(/label.woff2)}
+body{margin:0;background:#17191f;color:#faf4db;font:15px system-ui;display:grid;place-items:center;gap:12px}
+canvas{height:89vh;max-width:100vw;object-fit:contain}
+input{width:min(54vw,650px);vertical-align:middle;accent-color:#ffc538}
+#err{color:#ff8a7a;white-space:pre-wrap;max-width:90vw}
+</style>
+<script type="importmap">{"imports":{"three":"/three.module.js","three/addons/":"/addons/"}}</script>
+<canvas id="image"></canvas>
+<div><button id="play">Play</button> <input type="range" min="0" value="0" id="position"> <output></output></div>
+<div id="err"></div>
+<script>addEventListener('error',e=>{document.querySelector('#err').textContent+=e.message+'\n';window.pageError=(window.pageError||'')+e.message+'\n'});addEventListener('unhandledrejection',e=>{const m=String(e.reason&&e.reason.stack||e.reason);document.querySelector('#err').textContent+=m+'\n';window.pageError=(window.pageError||'')+m+'\n'})</script>
+<script type="module" src="/player.js"></script>
+</html>

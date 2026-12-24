@@ -1,0 +1,132 @@
+# Render any short built on the why-it-works-shorts engine (MSAA screen-space ink + 2-bone IK + paint.js + sound.mjs)
+# Downloads audio_asset (e.g. drum_pemanggang.wav) from GitHub Release refs-v1 and renders in up to 20 parallel chunks!
+name: Render Why-It-Works Short (1080x1920 60fps)
+
+on:
+  workflow_dispatch:
+    inputs:
+      slug:
+        description: "Nama folder di why-it-works/shorts/"
+        default: "drumgrill"
+      audio_asset:
+        description: "Nama file audio di GitHub Release (contoh: drum_pemanggang.wav)"
+        default: "drum_pemanggang.wav"
+      release_tag:
+        description: "Tag GitHub Release"
+        default: "refs-v1"
+      chunks:
+        description: "Jumlah worker paralel (1-20)"
+        default: "20"
+
+env:
+  CI: "true"
+  SLUG: ${{ inputs.slug || 'drumgrill' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      parts: ${{ steps.p.outputs.parts }}
+    steps:
+      - id: p
+        run: |
+          N=${{ inputs.chunks || '20' }}
+          if [ "$N" -lt 1 ] || [ "$N" -gt 20 ]; then echo "chunks must be 1 to 20"; exit 1; fi
+          echo "parts=$(python3 -c "print(list(range($N)))")" >> "$GITHUB_OUTPUT"
+
+  chunk:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    working-directory: why-it-works
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Install FFmpeg and node packages
+        run: |
+          pip install -q imageio-ffmpeg==0.8.2
+          echo "AIQUEST_FFMPEG=$(python3 -c 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())')" >> "$GITHUB_ENV"
+          npm ci --no-fund --no-audit
+      - run: node scripts/story.mjs "$SLUG"
+      - name: Render chunk
+        run: |
+          FRAMES=$(jq .frames "out/$SLUG/story.json")
+          N=${{ inputs.chunks || '20' }}; I=${{ matrix.part }}
+          FROM=$(( FRAMES * I / N )); TO=$(( FRAMES * (I + 1) / N ))
+          echo "part $I of $N: frames $FROM to $TO of $FRAMES"
+          CHUNK_FROM=$FROM CHUNK_TO=$TO node scripts/render.mjs video "$SLUG" 1080 "out/$SLUG/chunk_$(printf %02d "$I").mp4"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: why-chunk-${{ matrix.part }}
+          path: why-it-works/out/${{ env.SLUG }}/chunk_*.mp4
+
+  merge:
+    needs: chunk
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    working-directory: why-it-works
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Install FFmpeg, PyAV and node packages
+        run: |
+          pip install -q imageio-ffmpeg==0.8.2 av==17.1.0
+          echo "AIQUEST_FFMPEG=$(python3 -c 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())')" >> "$GITHUB_ENV"
+          npm ci --no-fund --no-audit
+      - name: Download voice audio from Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+          ASSET: ${{ inputs.audio_asset }}
+        run: |
+          mkdir -p "shorts/$SLUG/voice"
+          gh release download "$TAG" --pattern "$ASSET" --dir "shorts/$SLUG/voice" --clobber
+          ls -lh "shorts/$SLUG/voice/$ASSET"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: why-chunk-*
+          merge-multiple: true
+          path: why-it-works/out/${{ env.SLUG }}
+      - name: Sound, join, mix, finish
+        env:
+          ASSET: ${{ inputs.audio_asset }}
+        run: |
+          set -e
+          FF="$AIQUEST_FFMPEG"; D="out/$SLUG"
+          node scripts/story.mjs "$SLUG"
+          node scripts/render.mjs info "$SLUG"
+          node scripts/sound.mjs "$SLUG"
+          FRAMES=$(jq .frames "$D/story.json")
+          PARTS=$(ls "$D"/chunk_*.mp4 | wc -l); echo "$PARTS parts joined"
+          [ "$PARTS" = "${{ inputs.chunks || '20' }}" ] || { echo "a part is missing"; exit 1; }
+          ls "$D"/chunk_*.mp4 | sort | sed "s|^|file '$PWD/|;s|\$|'|" > "$D/list.txt"
+          "$FF" -v error -y -f concat -safe 0 -i "$D/list.txt" -c copy "$D/video_silent.mp4"
+          VOICE="shorts/$SLUG/voice/$ASSET"
+          SECS=$(python3 -c "print(round($FRAMES/60+0.1,3))")
+          "$FF" -v error -y -i "$VOICE" -i "$D/fx.wav" -filter_complex "[0:a]aresample=48000,aformat=channel_layouts=mono[v];[1:a]aresample=48000[f];[v][f]amix=inputs=2:normalize=0:duration=longest,apad,atrim=0:$SECS,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[m]" -map '[m]' -ac 2 "$D/mix.wav"
+          "$FF" -v error -y -i "$D/video_silent.mp4" -i "$D/mix.wav" -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -shortest -movflags +faststart "$D/$SLUG.mp4"
+          python3 scripts/probe.py "$D/$SLUG.mp4"
+          # Build 8-tile QA sheet for instant visual inspection
+          for t in 1 8 16 24 32 42 50 60 72 79 93 102; do
+            "$FF" -v error -y -ss $t -i "$D/$SLUG.mp4" -frames:v 1 -q:v 2 "$D/final_${t}s.jpg" || true
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: why-final
+          path: |
+            why-it-works/out/${{ env.SLUG }}/${{ env.SLUG }}.mp4
+            why-it-works/out/${{ env.SLUG }}/final_*.jpg

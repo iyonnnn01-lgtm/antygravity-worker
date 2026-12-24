@@ -1,0 +1,13 @@
+# Python 3.10, 3.11 or 3.12.
+# Exact pins: the one set of versions every AI Quest style uses, installed and tested together.
+numpy==1.26.4
+pillow==12.3.0
+# speech-to-text: times a voice recording word by word
+faster-whisper==1.2.1
+av==17.1.0
+# FFmpeg comes with this package: nobody has to install one
+imageio-ffmpeg==0.8.2
+# the stand-in voice
+onnxruntime==1.23.2
+espeakng-loader==0.2.4
+phonemizer==3.6.0
