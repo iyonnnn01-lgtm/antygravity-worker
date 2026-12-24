@@ -43,7 +43,8 @@ const captionsEl = document.getElementById("captions");
 const gaugeCanvas = document.getElementById("gauge");
 const gaugeCtx = gaugeCanvas.getContext("2d");
 
-const INK = 0x1a1918;
+const INK = 0x191413; // Measured across 15 Shorts (STYLE.md)
+const AUDIO_LEAD_S = 0.1; // Measured -100 ms visual lead before voice onset (MOTION.md)
 
 function clamp01(v) { return Math.max(0, Math.min(1, v)); }
 function easeOutBack(x) {
@@ -77,9 +78,10 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(st.skyHex);
 scene.add(st.group);
 
-scene.add(new THREE.HemisphereLight(0xeef6ff, 0xa89274, 1.35));
-const sun = new THREE.DirectionalLight(0xfff5e0, 2.05);
-sun.position.set(6.5, 12.0, 8.0);
+// Lighting calibrated to STYLE.md: key 98.3°, lit/shadow ~2.16×, highlight #c9def1, shadow #484d39
+scene.add(new THREE.HemisphereLight(0xc9def1, 0x484d39, 1.15));
+const sun = new THREE.DirectionalLight(0xfff5e0, 2.25);
+sun.position.set(-1.75, 11.9, 7.8);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.near = 1;
@@ -590,19 +592,20 @@ scene.add(sparks);
 // =========================================================
 function popCallout(beat, beatTimeSec) {
   const start = beat.labelAt ?? 0.2;
-  const dur = beat.labelDur ?? 2.6;
+  // MOTION.md: snappy 2f (33.3ms) pop-in, 1.05x overshoot, 1.52s median hold
+  const dur = beat.labelDur ? Math.min(beat.labelDur, 1.85) : 1.52;
   const age = beatTimeSec - start;
   if (!beat.callout || age < 0 || age > dur) {
     calloutEl.style.display = "none";
     return;
   }
-  const inP = clamp01(age / 0.22);
-  const outP = clamp01((dur - age) / 0.28);
-  const sc = inP < 0.65
-    ? 0.72 + (inP / 0.65) * 0.36
-    : 1.08 - ((inP - 0.65) / 0.35) * 0.08;
-  const finalSc = sc * (0.94 + outP * 0.06);
-  const alpha = Math.min(clamp01(age / 0.14), outP);
+  const inP = clamp01(age / 0.055);
+  const outP = clamp01((dur - age) / 0.16);
+  const sc = inP < 0.6
+    ? 0.88 + (inP / 0.6) * 0.17
+    : 1.05 - ((inP - 0.6) / 0.4) * 0.05;
+  const finalSc = sc * (0.96 + outP * 0.04);
+  const alpha = Math.min(clamp01(age / 0.035), outP);
   calloutEl.innerHTML = beat.sub
     ? `${beat.callout}<span class="sub">${beat.sub}</span>`
     : beat.callout;
@@ -663,14 +666,15 @@ function placeHuman(x, z, yaw, pose, t, show = true) {
 // =========================================================
 window.__renderAt = function (timeSec) {
   const t = Math.max(0, Math.min(duration, timeSec));
+  const tCue = Math.min(duration, t + AUDIO_LEAD_S); // -100 ms visual lead vs voice onset
   for (const c of clouds) c.cl.position.x = c.baseX + Math.sin(t * 0.08) * 1.4;
 
-  const beatIdx = Math.max(0, BEATS.findIndex((b) => t >= b.t0 && t < b.t1));
+  const beatIdx = Math.max(0, BEATS.findIndex((b) => tCue >= b.t0 && tCue < b.t1));
   const beat = BEATS[beatIdx] || BEATS[BEATS.length - 1];
-  const bt = t - beat.t0;
+  const bt = Math.max(0, tCue - beat.t0);
   const bdur = Math.max(0.5, beat.t1 - beat.t0);
 
-  const cue = CAP_CHUNKS.find((c) => t >= c.start && t <= c.end);
+  const cue = CAP_CHUNKS.find((c) => tCue >= c.start && tCue <= c.end);
   captionsEl.textContent = cue ? cue.text : "";
 
   // Reset ALL per-frame transient states & scales (100% deterministic for 20 shards!)
@@ -985,8 +989,8 @@ window.__renderAt = function (timeSec) {
       darkSmokePlume.userData.update(t, 0.55);
 
       if (bt < 5.0) {
-        placeHuman(0.65, -1.18, 0.0, "idle", t, true);
-        renderBadgeElement(badgeEl, "question", { xPercent: 50, yPercent: 32, ageSec: bt });
+        placeHuman(-0.15, -1.32, 0.08, "idle", t, true);
+        renderBadgeElement(badgeEl, "question", { xPercent: 50, yPercent: 30, ageSec: bt });
       } else if (bt < 6.8) {
         placeHuman(0.25, 1.4, 2.6, "drill", t, true);
         setActiveTool("drill");
@@ -995,18 +999,18 @@ window.__renderAt = function (timeSec) {
         sparks.visible = true;
         sparks.userData.update(bt);
       } else {
-        placeHuman(0.65, -1.18, 0.0, "wave_panic", t, true);
+        placeHuman(-0.15, -1.32, 0.08, "wave_panic", t, true);
         const tempVal = 0.2 + 0.72 * (0.5 + 0.5 * Math.sin((bt - 6.8) * 1.5));
         drawThermometerOverlay(tempVal);
         needle.rotation.z = -(tempVal - 0.5) * 4.2;
         bottomVent.userData.disc.rotation.z = tempVal * 2.4;
         airInArrow.visible = true;
       }
-      // Raised reverse front shot over the flaming grill so human's HEAD & WAVING ARMS show clearly!
+      // Raised reverse front shot so human's FACE & WAVING ARMS clearly peek above closed drum lid!
       camKeyframes = [
-        { t: 0.0, pos: [0.65, 3.55, 6.7], lookAt: [0.65, GY + 2.25, -0.4], fov: 40, ease: "linear" },
-        { t: 0.5, pos: [0.95, 3.7, 5.9], lookAt: [0.65, GY + 2.3, -0.3], fov: 39, ease: "in-out-quint" },
-        { t: 1.0, pos: [0.65, 3.8, 6.5], lookAt: [0.65, GY + 2.35, -0.5], fov: 40, ease: "in-out-quint" },
+        { t: 0.0, pos: [0.45, 4.65, 6.8], lookAt: [0.4, GY + 2.15, -0.45], fov: 40, ease: "linear" },
+        { t: 0.5, pos: [0.75, 4.85, 6.0], lookAt: [0.4, GY + 2.2, -0.4], fov: 39, ease: "in-out-quint" },
+        { t: 1.0, pos: [0.45, 4.75, 6.5], lookAt: [0.4, GY + 2.25, -0.5], fov: 40, ease: "in-out-quint" },
       ];
       break;
     }

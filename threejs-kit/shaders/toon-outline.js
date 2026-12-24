@@ -2,10 +2,10 @@ import * as THREE from "three";
 
 /**
  * Shared cel-shaded ink-outline helpers matching all 15 analyzed codebruh Shorts.
- * Uses warm dark umber (#2a221c) and crisp consistent line weights instead of bloated pure black.
+ * Uses measured dark charcoal-umber ink (#191413 from STYLE.md across 15 Shorts).
  */
 
-export const CODEBRUH_INK_COLOR = 0x2a221c;
+export const CODEBRUH_INK_COLOR = 0x191413;
 
 const gradCache = new Map();
 
