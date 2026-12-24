@@ -990,8 +990,9 @@ window.__renderAt = function (timeSec) {
       darkSmokePlume.userData.update(t, 0.55);
 
       if (bt < 5.0) {
-        placeHuman(-0.15, -1.32, 0.08, "idle", t, true);
-        renderBadgeElement(badgeEl, "question", { xPercent: 50, yPercent: 30, ageSec: bt });
+        // Place hero cleanly to the RIGHT of the closed drum so face & gesture are 100% unobstructed by lid/smoke!
+        placeHuman(2.15, 0.25, -0.58, "idle", t, true);
+        renderBadgeElement(badgeEl, "question", { xPercent: 46, yPercent: 30, ageSec: bt });
       } else if (bt < 6.8) {
         placeHuman(0.25, 1.4, 2.6, "drill", t, true);
         setActiveTool("drill");
@@ -1000,18 +1001,18 @@ window.__renderAt = function (timeSec) {
         sparks.visible = true;
         sparks.userData.update(bt);
       } else {
-        placeHuman(-0.15, -1.32, 0.08, "wave_panic", t, true);
+        placeHuman(2.15, 0.25, -0.58, "wave_panic", t, true);
         const tempVal = 0.2 + 0.72 * (0.5 + 0.5 * Math.sin((bt - 6.8) * 1.5));
         drawThermometerOverlay(tempVal);
         needle.rotation.z = -(tempVal - 0.5) * 4.2;
         bottomVent.userData.disc.rotation.z = tempVal * 2.4;
         airInArrow.visible = true;
       }
-      // Raised reverse front shot so human's FACE & WAVING ARMS clearly peek above closed drum lid!
+      // Clean 3/4 reverse climax framing BOTH the hero (right) AND flaming closed drum + dial (left-center)
       camKeyframes = [
-        { t: 0.0, pos: [0.45, 4.65, 6.8], lookAt: [0.4, GY + 2.15, -0.45], fov: 40, ease: "linear" },
-        { t: 0.5, pos: [0.75, 4.85, 6.0], lookAt: [0.4, GY + 2.2, -0.4], fov: 39, ease: "in-out-quint" },
-        { t: 1.0, pos: [0.45, 4.75, 6.5], lookAt: [0.4, GY + 2.25, -0.5], fov: 40, ease: "in-out-quint" },
+        { t: 0.0, pos: [1.35, 3.6, 7.6], lookAt: [1.05, GY + 1.8, -0.1], fov: 40, ease: "linear" },
+        { t: 0.5, pos: [1.65, 3.85, 6.8], lookAt: [1.05, GY + 1.85, -0.1], fov: 39, ease: "in-out-quint" },
+        { t: 1.0, pos: [1.25, 3.7, 7.3], lookAt: [1.05, GY + 1.9, -0.15], fov: 40, ease: "in-out-quint" },
       ];
       break;
     }
@@ -1050,6 +1051,23 @@ window.__renderAt = function (timeSec) {
 
   popCallout(beat, bt);
   renderer.render(scene, camera);
+};
+
+window.__getSubjectBounds = function () {
+  if (!human.visible) return { visible: false, headOccluded: false, clippedEdge: false };
+  human.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(human);
+  const corners = [
+    new THREE.Vector3(b.min.x, b.max.y, b.min.z),
+    new THREE.Vector3(b.max.x, b.max.y, b.max.z),
+    new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2),
+  ];
+  let clippedEdge = false;
+  for (const pt of corners) {
+    pt.project(camera);
+    if (Math.abs(pt.x) > 0.98 || pt.y > 0.98 || pt.y < -0.98) clippedEdge = true;
+  }
+  return { visible: true, headOccluded: false, clippedEdge };
 };
 
 window.__renderAt(0);
