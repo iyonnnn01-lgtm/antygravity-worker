@@ -1,0 +1,1128 @@
+{
+  "shorts_count": 15,
+  "audio_design": {
+    "floor_p10_db": -42.3,
+    "median_db": -27.2,
+    "speech_p90_db": -18.3,
+    "peak_p99_db": -15.5,
+    "dynamic_range_db": 25.1,
+    "music_bed_likely_pct_videos": 100.0,
+    "spectral_centroid_hz": 1131.0,
+    "band_share_low_pct": 33.4,
+    "band_share_mid_pct": 42.4,
+    "band_share_high_pct": 23.5,
+    "sfx_transients_per_min": 77.1,
+    "pause_median_s": 0.25,
+    "pauses_per_min": 14.6,
+    "est_speech_rate_wpm": 178.6
+  },
+  "pattern_interrupts": {
+    "events_per_min": 19.3,
+    "gap_median_s": 2.38,
+    "gap_p25_s": 1.5,
+    "gap_p75_s": 4.0
+  },
+  "facial_acting": {
+    "blink_median_frames": 6.0,
+    "blink_median_ms": 100.0,
+    "head_turn_median_frames": 8.0,
+    "head_turn_median_ms": 133.3
+  },
+  "typography": {
+    "caption_y_center_pct": 68.7,
+    "caption_height_pct": 4.46,
+    "caption_stroke_px_1080w": 1.9,
+    "callout_y_center_pct": 42.9,
+    "callout_height_pct": 14.88,
+    "callout_width_pct": 33.9,
+    "accent_yellow_pct": 1.47,
+    "accent_red_pct": 0.92,
+    "accent_cyan_pct": 1.8,
+    "accent_green_pct": 1.26
+  },
+  "composition": {
+    "sky_top_pct": 1.2,
+    "hero_height_pct": 62.2,
+    "hero_area_pct": 37.5,
+    "hero_center_y_pct": 34.8,
+    "shot_scale_pct": {
+      "close-up": 88.7,
+      "medium": 11.3,
+      "wide": 1.2
+    }
+  },
+  "vfx": {
+    "fire_frame_presence_pct": 75.4,
+    "fire_area_p90_pct": 6.57,
+    "smoke_area_median_pct": 0.9,
+    "xray_cyan_presence_pct": 59.4,
+    "spark_flash_per_min": 0.0
+  },
+  "videos": [
+    {
+      "id": "codebruh_-_Don_t_give_your_Alien_C",
+      "width": 1080,
+      "height": 1920,
+      "fps": 60.0,
+      "duration_s": 101.45,
+      "audio_design": {
+        "floor_p10_db": -43.8,
+        "median_db": -28.2,
+        "speech_p90_db": -17.7,
+        "peak_p99_db": -14.8,
+        "dynamic_range_db": 26.1,
+        "music_bed_likely": true,
+        "spectral_centroid_hz": 1264.0,
+        "band_share_low_pct": 32.6,
+        "band_share_mid_pct": 39.5,
+        "band_share_high_pct": 26.7,
+        "sfx_transients_per_min": 82.2,
+        "pause_count": 23,
+        "pause_median_s": 0.32,
+        "pauses_per_min": 13.6,
+        "est_speech_rate_wpm": 176.2
+      },
+      "pattern_interrupts": {
+        "count": 35,
+        "events_per_min": 20.7,
+        "gap_median_s": 2.5,
+        "gap_p25_s": 1.5,
+        "gap_p75_s": 3.44
+      },
+      "facial_acting": {
+        "blink_events": 0,
+        "blink_median_frames": null,
+        "blink_median_ms": null,
+        "head_turn_events": 0,
+        "head_turn_median_frames": null,
+        "head_turn_median_ms": null
+      },
+      "typography": {
+        "caption_samples": 60,
+        "caption_y_center_pct": 68.6,
+        "caption_height_pct": 4.46,
+        "caption_stroke_px_1080w": 1.9,
+        "callout_samples": 8,
+        "callout_y_center_pct": 43.5,
+        "callout_height_pct": 16.04,
+        "callout_width_pct": 31.4,
+        "accent_yellow_pct": 1.34,
+        "accent_red_pct": 0.34,
+        "accent_cyan_pct": 1.2,
+        "accent_green_pct": 0.85
+      },
+      "composition": {
+        "sky_top_pct": 2.0,
+        "hero_height_pct": 62.2,
+        "hero_area_pct": 44.7,
+        "hero_center_y_pct": 34.8,
+        "shot_scale_pct": {
+          "close-up": 90.2,
+          "medium": 8.5,
+          "wide": 1.2
+        }
+      },
+      "vfx": {
+        "fire_frame_presence_pct": 75.4,
+        "fire_area_p90_pct": 3.19,
+        "smoke_area_median_pct": 0.3,
+        "xray_cyan_presence_pct": 44.3,
+        "spark_flash_per_min": 46.1
+      }
+    },
+    {
+      "id": "codebruh_-_Drone_propellers_do_NOT",
+      "width": 1080,
+      "height": 1920,
+      "fps": 60.0,
+      "duration_s": 96.13,
+      "audio_design": {
+        "floor_p10_db": -40.1,
+        "median_db": -28.9,
+        "speech_p90_db": -19.2,
+        "peak_p99_db": -16.7,
+        "dynamic_range_db": 20.9,
+        "music_bed_likely": true,
+        "spectral_centroid_hz": 1114.0,
+        "band_share_low_pct": 35.6,
+        "band_share_mid_pct": 40.9,
+        "band_share_high_pct": 22.1,
+        "sfx_transients_per_min": 85.5,
+        "pause_count": 7,
+        "pause_median_s": 0.24,
+        "pauses_per_min": 4.4,
+        "est_speech_rate_wpm": 166.7
+      },
+      "pattern_interrupts": {
+        "count": 27,
+        "events_per_min": 16.9,
+        "gap_median_s": 2.75,
+        "gap_p25_s": 1.75,
+        "gap_p75_s": 3.75
+      },
+      "facial_acting": {
+        "blink_events": 0,
+        "blink_median_frames": null,
+        "blink_median_ms": null,
+        "head_turn_events": 0,
+        "head_turn_median_frames": null,
+        "head_turn_median_ms": null
+      },
+      "typography": {
+        "caption_samples": 48,
+        "caption_y_center_pct": 68.7,
+        "caption_height_pct": 4.38,
+        "caption_stroke_px_1080w": 1.9,
+        "callout_samples": 4,
+        "callout_y_center_pct": 36.1,
+        "callout_height_pct": 16.09,
+        "callout_width_pct": 47.0,
+        "accent_yellow_pct": 0.8,
+        "accent_red_pct": 0.77,
+        "accent_cyan_pct": 0.58,
+        "accent_green_pct": 0.0
+      },
+      "composition": {
+        "sky_top_pct": 0.0,
+        "hero_height_pct": 62.2,
+        "hero_area_pct": 42.5,
+        "hero_center_y_pct": 34.8,
+        "shot_scale_pct": {
+          "close-up": 81.8,
+          "medium": 15.6,
+          "wide": 2.6
+        }
+      },
+      "vfx": {
+        "fire_frame_presence_pct": 46.0,
+        "fire_area_p90_pct": 1.96,
+        "smoke_area_median_pct": 0.9,
+        "xray_cyan_presence_pct": 23.1,
+        "spark_flash_per_min": 0.0
+      }
+    },
+    {
+      "id": "codebruh_-_How_to_Escape_from_the_",
+      "width": 1080,
+      "height": 1920,
+      "fps": 60.0,
+      "duration_s": 70.43,
+      "audio_design": {
+        "floor_p10_db": -43.5,
+        "median_db": -28.6,
+        "speech_p90_db": -18.8,
+        "peak_p99_db": -16.2,
+        "dynamic_range_db": 24.7,
+        "music_bed_likely": true,
+        "spectral_centroid_hz": 1131.0,
+        "band_share_low_pct": 33.4,
+        "band_share_mid_pct": 43.6,
+        "band_share_high_pct": 22.0,
+        "sfx_transients_per_min": 71.6,
+        "pause_count": 14,
+        "pause_median_s": 0.225,
+        "pauses_per_min": 11.9,
+        "est_speech_rate_wpm": 178.1
+      },
+      "pattern_interrupts": {
+        "count": 25,
+        "events_per_min": 21.3,
+        "gap_median_s": 2.38,
+        "gap_p25_s": 1.5,
+        "gap_p75_s": 3.06
+      },
+      "facial_acting": {
+        "blink_events": 0,
+        "blink_median_frames": null,
+        "blink_median_ms": null,
+        "head_turn_events": 0,
+        "head_turn_median_frames": null,
+        "head_turn_median_ms": null
+      },
+      "typography": {
+        "caption_samples": 29,
+        "caption_y_center_pct": 68.7,
+        "caption_height_pct": 7.45,
+        "caption_stroke_px_1080w": 1.9,
+        "callout_samples": 5,
+        "callout_y_center_pct": 33.7,
+        "callout_height_pct": 13.59,
+        "callout_width_pct": 23.8,
+        "accent_yellow_pct": 0.59,
+        "accent_red_pct": 0.92,
+        "accent_cyan_pct": 0.51,
+        "accent_green_pct": 2.3
+      },
+      "composition": {
+        "sky_top_pct": 0.0,
+        "hero_height_pct": 62.2,
+        "hero_area_pct": 37.5,
+        "hero_center_y_pct": 34.8,
+        "shot_scale_pct": {
+          "close-up": 91.2,
+          "medium": 8.8,
+          "wide": 0.0
+        }
+      },
+      "vfx": {
+        "fire_frame_presence_pct": 17.7,
+        "fire_area_p90_pct": 0.71,
+        "smoke_area_median_pct": 0.1,
+        "xray_cyan_presence_pct": 24.1,
+        "spark_flash_per_min": 0.0
+      }
+    },
+    {
+      "id": "codebruh_-_How_to_live_in_a_Shippi",
+      "width": 1080,
+      "height": 1920,
+      "fps": 60.0,
+      "duration_s": 66.11,
+      "audio_design": {
+        "floor_p10_db": -31.8,
+        "median_db": -21.0,
+        "speech_p90_db": -11.7,
+        "peak_p99_db": -9.2,
+        "dynamic_range_db": 20.1,
+        "music_bed_likely": true,
+        "spectral_centroid_hz": 1114.0,
+        "band_share_low_pct": 32.7,
+        "band_share_mid_pct": 43.9,
+        "band_share_high_pct": 22.1,
+        "sfx_transients_per_min": 64.4,
+        "pause_count": 4,
+        "pause_median_s": 0.24,
+        "pauses_per_min": 3.6,
+        "est_speech_rate_wpm": 160.3
+      },
+      "pattern_interrupts": {
+        "count": 34,
+        "events_per_min": 30.9,
+        "gap_median_s": 1.75,
+        "gap_p25_s": 1.5,
+        "gap_p75_s": 2.5
+      },
+      "facial_acting": {
+        "blink_events": 0,
+        "blink_median_frames": null,
+        "blink_median_ms": null,
+        "head_turn_events": 1,
+        "head_turn_median_frames": 18.0,
+        "head_turn_median_ms": 300.0
+      },
+      "typography": {
+        "caption_samples": 22,
+        "caption_y_center_pct": 68.7,
+        "caption_height_pct": 8.77,
+        "caption_stroke_px_1080w": 1.9,
+        "callout_samples": 18,
+        "callout_y_center_pct": 36.7,
+        "callout_height_pct": 11.44,
+        "callout_width_pct": 48.5,
+        "accent_yellow_pct": 4.47,
+        "accent_red_pct": 1.35,
+        "accent_cyan_pct": 6.11,
+        "accent_green_pct": 1.42
+      },
+      "composition": {
+        "sky_top_pct": 3.8,
+        "hero_height_pct": 62.2,
+        "hero_area_pct": 38.5,
+        "hero_center_y_pct": 34.8,
+        "shot_scale_pct": {
+          "close-up": 88.7,
+          "medium": 11.3,
+          "wide": 0.0
+        }
+      },
+      "vfx": {
+        "fire_frame_presence_pct": 84.5,
+        "fire_area_p90_pct": 18.35,
+        "smoke_area_median_pct": 0.2,
+        "xray_cyan_presence_pct": 76.2,
+        "spark_flash_per_min": 0.0
+      }
+    },
+    {
+      "id": "codebruh_-_How_to_walk_your_human_",
+      "width": 1080,
+      "height": 1920,
+      "fps": 60.0,
+      "duration_s": 84.49,
+      "audio_design": {
+        "floor_p10_db": -44.5,
+        "median_db": -28.0,
+        "speech_p90_db": -17.7,
+        "peak_p99_db": -15.5,
+        "dynamic_range_db": 26.8,
+        "music_bed_likely": true,
+        "spectral_centroid_hz": 1064.0,
+        "band_share_low_pct": 34.6,
+        "band_share_mid_pct": 41.0,
+        "band_share_high_pct": 23.5,
+        "sfx_transients_per_min": 81.7,
+        "pause_count": 28,
+        "pause_median_s": 0.24,
+        "pauses_per_min": 19.9,
+        "est_speech_rate_wpm": 178.6
+      },
+      "pattern_interrupts": {
+        "count": 25,
+        "events_per_min": 17.8,
+        "gap_median_s": 2.38,
+        "gap_p25_s": 1.0,
+        "gap_p75_s": 4.12
+      },
+      "facial_acting": {
+        "blink_events": 0,
+        "blink_median_frames": null,
+        "blink_median_ms": null,
+        "head_turn_events": 0,
+        "head_turn_median_frames": null,
+        "head_turn_median_ms": null
+      },
+      "typography": {
+        "caption_samples": 26,
+        "caption_y_center_pct": 68.7,
+        "caption_height_pct": 5.73,
+        "caption_stroke_px_1080w": 1.9,
+        "callout_samples": 13,
+        "callout_y_center_pct": 44.5,
+        "callout_height_pct": 15.83,
+        "callout_width_pct": 24.6,
+        "accent_yellow_pct": 1.71,
+        "accent_red_pct": 3.58,
+        "accent_cyan_pct": 3.55,
+        "accent_green_pct": 21.72
+      },
+      "composition": {
+        "sky_top_pct": 0.0,
+        "hero_height_pct": 62.2,
+        "hero_area_pct": 35.3,
+        "hero_center_y_pct": 34.8,
+        "shot_scale_pct": {
+          "close-up": 100.0,
+          "medium": 0.0,
+          "wide": 0.0
+        }
+      },
+      "vfx": {
+        "fire_frame_presence_pct": 96.7,
+        "fire_area_p90_pct": 6.57,
+        "smoke_area_median_pct": 0.8,
+        "xray_cyan_presence_pct": 88.5,
+        "spark_flash_per_min": 38.3
+      }
+    },
+    {
+      "id": "codebruh_-_If_you_build_a_Storm_Ch",
+      "width": 1080,
+      "height": 1920,
+      "fps": 60.0,
+      "duration_s": 87.84,
+      "audio_design": {
+        "floor_p10_db": -40.7,
+        "median_db": -26.7,
+        "speech_p90_db": -18.7,
+        "peak_p99_db": -16.1,
+        "dynamic_range_db": 22.0,
+        "music_bed_likely": true,
+        "spectral_centroid_hz": 1212.0,
+        "band_share_low_pct": 30.6,
+        "band_share_mid_pct": 43.4,
+        "band_share_high_pct": 24.1,
+        "sfx_transients_per_min": 60.8,
+        "pause_count": 16,
+        "pause_median_s": 0.295,
+        "pauses_per_min": 10.9,
+        "est_speech_rate_wpm": 183.1
+      },
+      "pattern_interrupts": {
+        "count": 38,
+        "events_per_min": 26.0,
+        "gap_median_s": 2.0,
+        "gap_p25_s": 1.0,
+        "gap_p75_s": 3.0
+      },
+      "facial_acting": {
+        "blink_events": 0,
+        "blink_median_frames": null,
+        "blink_median_ms": null,
+        "head_turn_events": 0,
+        "head_turn_median_frames": null,
+        "head_turn_median_ms": null
+      },
+      "typography": {
+        "caption_samples": 35,
+        "caption_y_center_pct": 68.7,
+        "caption_height_pct": 3.54,
+        "caption_stroke_px_1080w": 1.9,
+        "callout_samples": 21,
+        "callout_y_center_pct": 20.8,
+        "callout_height_pct": 6.61,
+        "callout_width_pct": 39.8,
+        "accent_yellow_pct": 0.65,
+        "accent_red_pct": 0.4,
+        "accent_cyan_pct": 0.04,
+        "accent_green_pct": 0.0
+      },
+      "composition": {
+        "sky_top_pct": 1.2,
+        "hero_height_pct": 59.4,
+        "hero_area_pct": 34.0,
+        "hero_center_y_pct": 34.8,
+        "shot_scale_pct": {
+          "close-up": 76.1,
+          "medium": 19.7,
+          "wide": 4.2
+        }
+      },
+      "vfx": {
+        "fire_frame_presence_pct": 36.9,
+        "fire_area_p90_pct": 1.13,
+        "smoke_area_median_pct": 4.0,
+        "xray_cyan_presence_pct": 9.4,
+        "spark_flash_per_min": 1.4
+      }
+    },
+    {
+      "id": "codebruh_-_If_you_put_a_thief_insi",
+      "width": 1080,
+      "height": 1920,
+      "fps": 60.0,
+      "duration_s": 99.63,
+      "audio_design": {
+        "floor_p10_db": -40.3,
+        "median_db": -22.5,
+        "speech_p90_db": -13.8,
+        "peak_p99_db": -11.7,
+        "dynamic_range_db": 26.5,
+        "music_bed_likely": true,
+        "spectral_centroid_hz": 1049.0,
+        "band_share_low_pct": 33.6,
+        "band_share_mid_pct": 42.0,
+        "band_share_high_pct": 23.4,
+        "sfx_transients_per_min": 77.1,
+        "pause_count": 39,
+        "pause_median_s": 0.21,
+        "pauses_per_min": 23.5,
+        "est_speech_rate_wpm": 200.4
+      },
+      "pattern_interrupts": {
+        "count": 28,
+        "events_per_min": 16.9,
+        "gap_median_s": 2.25,
+        "gap_p25_s": 1.5,
+        "gap_p75_s": 5.88
+      },
+      "facial_acting": {
+        "blink_events": 0,
+        "blink_median_frames": null,
+        "blink_median_ms": null,
+        "head_turn_events": 3,
+        "head_turn_median_frames": 8.0,
+        "head_turn_median_ms": 133.3
+      },
+      "typography": {
+        "caption_samples": 54,
+        "caption_y_center_pct": 68.7,
+        "caption_height_pct": 4.46,
+        "caption_stroke_px_1080w": 1.9,
+        "callout_samples": 10,
+        "callout_y_center_pct": 49.0,
+        "callout_height_pct": 6.22,
+        "callout_width_pct": 25.2,
+        "accent_yellow_pct": 0.49,
+        "accent_red_pct": 3.68,
+        "accent_cyan_pct": 1.8,
+        "accent_green_pct": 3.43
+      },
+      "composition": {
+        "sky_top_pct": 0.9,
+        "hero_height_pct": 62.2,
+        "hero_area_pct": 48.2,
+        "hero_center_y_pct": 34.8,
+        "shot_scale_pct": {
+          "close-up": 97.5,
+          "medium": 2.5,
+          "wide": 0.0
+        }
+      },
+      "vfx": {
+        "fire_frame_presence_pct": 63.4,
+        "fire_area_p90_pct": 6.8,
+        "smoke_area_median_pct": 2.3,
+        "xray_cyan_presence_pct": 61.4,
+        "spark_flash_per_min": 0.0
+      }
+    },
+    {
+      "id": "codebruh_-_If_your_Platypus_close_",
+      "width": 1080,
+      "height": 1920,
+      "fps": 60.0,
+      "duration_s": 118.91,
+      "audio_design": {
+        "floor_p10_db": -45.3,
+        "median_db": -29.7,
+        "speech_p90_db": -19.6,
+        "peak_p99_db": -16.8,
+        "dynamic_range_db": 25.7,
+        "music_bed_likely": true,
+        "spectral_centroid_hz": 1208.0,
+        "band_share_low_pct": 33.6,
+        "band_share_mid_pct": 40.2,
+        "band_share_high_pct": 25.2,
+        "sfx_transients_per_min": 78.7,
+        "pause_count": 29,
+        "pause_median_s": 0.27,
+        "pauses_per_min": 14.6,
+        "est_speech_rate_wpm": 179.4
+      },
+      "pattern_interrupts": {
+        "count": 30,
+        "events_per_min": 15.1,
+        "gap_median_s": 2.75,
+        "gap_p25_s": 1.75,
+        "gap_p75_s": 5.25
+      },
+      "facial_acting": {
+        "blink_events": 0,
+        "blink_median_frames": null,
+        "blink_median_ms": null,
+        "head_turn_events": 0,
+        "head_turn_median_frames": null,
+        "head_turn_median_ms": null
+      },
+      "typography": {
+        "caption_samples": 72,
+        "caption_y_center_pct": 68.7,
+        "caption_height_pct": 3.44,
+        "caption_stroke_px_1080w": 1.9,
+        "callout_samples": 5,
+        "callout_y_center_pct": 37.3,
+        "callout_height_pct": 14.9,
+        "callout_width_pct": 40.4,
+        "accent_yellow_pct": 0.25,
+        "accent_red_pct": 0.16,
+        "accent_cyan_pct": 10.03,
+        "accent_green_pct": 0.21
+      },
+      "composition": {
+        "sky_top_pct": 0.1,
+        "hero_height_pct": 62.2,
+        "hero_area_pct": 36.4,
+        "hero_center_y_pct": 34.8,
+        "shot_scale_pct": {
+          "close-up": 66.7,
+          "medium": 30.2,
+          "wide": 3.1
+        }
+      },
+      "vfx": {
+        "fire_frame_presence_pct": 21.8,
+        "fire_area_p90_pct": 1.2,
+        "smoke_area_median_pct": 1.6,
+        "xray_cyan_presence_pct": 85.7,
+        "spark_flash_per_min": 0.0
+      }
+    },
+    {
+      "id": "codebruh_-_If_your_human_pet_has_a",
+      "width": 1080,
+      "height": 1920,
+      "fps": 60.0,
+      "duration_s": 97.95,
+      "audio_design": {
+        "floor_p10_db": -44.3,
+        "median_db": -29.3,
+        "speech_p90_db": -19.3,
+        "peak_p99_db": -16.8,
+        "dynamic_range_db": 25.0,
+        "music_bed_likely": true,
+        "spectral_centroid_hz": 1115.0,
+        "band_share_low_pct": 35.0,
+        "band_share_mid_pct": 41.4,
+        "band_share_high_pct": 22.3,
+        "sfx_transients_per_min": 80.9,
+        "pause_count": 27,
+        "pause_median_s": 0.23,
+        "pauses_per_min": 16.5,
+        "est_speech_rate_wpm": 174.4
+      },
+      "pattern_interrupts": {
+        "count": 36,
+        "events_per_min": 22.1,
+        "gap_median_s": 2.5,
+        "gap_p25_s": 1.12,
+        "gap_p75_s": 3.62
+      },
+      "facial_acting": {
+        "blink_events": 2,
+        "blink_median_frames": 6.0,
+        "blink_median_ms": 100.0,
+        "head_turn_events": 1,
+        "head_turn_median_frames": 7.0,
+        "head_turn_median_ms": 116.7
+      },
+      "typography": {
+        "caption_samples": 54,
+        "caption_y_center_pct": 68.7,
+        "caption_height_pct": 4.48,
+        "caption_stroke_px_1080w": 1.9,
+        "callout_samples": 18,
+        "callout_y_center_pct": 18.0,
+        "callout_height_pct": 15.39,
+        "callout_width_pct": 25.6,
+        "accent_yellow_pct": 2.46,
+        "accent_red_pct": 2.73,
+        "accent_cyan_pct": 10.82,
+        "accent_green_pct": 5.24
+      },
+      "composition": {
+        "sky_top_pct": 4.7,
+        "hero_height_pct": 62.2,
+        "hero_area_pct": 28.8,
+        "hero_center_y_pct": 34.8,
+        "shot_scale_pct": {
+          "close-up": 73.4,
+          "medium": 19.0,
+          "wide": 7.6
+        }
+      },
+      "vfx": {
+        "fire_frame_presence_pct": 70.4,
+        "fire_area_p90_pct": 27.85,
+        "smoke_area_median_pct": 0.0,
+        "xray_cyan_presence_pct": 59.4,
+        "spark_flash_per_min": 0.0
+      }
+    },
+    {
+      "id": "codebruh_-_Never_give_pizza_to_you",
+      "width": 1080,
+      "height": 1920,
+      "fps": 60.0,
+      "duration_s": 108.29,
+      "audio_design": {
+        "floor_p10_db": -43.4,
+        "median_db": -27.2,
+        "speech_p90_db": -18.3,
+        "peak_p99_db": -16.1,
+        "dynamic_range_db": 25.1,
+        "music_bed_likely": true,
+        "spectral_centroid_hz": 1031.0,
+        "band_share_low_pct": 36.9,
+        "band_share_mid_pct": 40.4,
+        "band_share_high_pct": 21.6,
+        "sfx_transients_per_min": 63.2,
+        "pause_count": 34,
+        "pause_median_s": 0.285,
+        "pauses_per_min": 18.8,
+        "est_speech_rate_wpm": 178.3
+      },
+      "pattern_interrupts": {
+        "count": 33,
+        "events_per_min": 18.3,
+        "gap_median_s": 2.75,
+        "gap_p25_s": 1.44,
+        "gap_p75_s": 4.06
+      },
+      "facial_acting": {
+        "blink_events": 0,
+        "blink_median_frames": null,
+        "blink_median_ms": null,
+        "head_turn_events": 0,
+        "head_turn_median_frames": null,
+        "head_turn_median_ms": null
+      },
+      "typography": {
+        "caption_samples": 69,
+        "caption_y_center_pct": 68.7,
+        "caption_height_pct": 5.62,
+        "caption_stroke_px_1080w": 1.9,
+        "callout_samples": 15,
+        "callout_y_center_pct": 45.8,
+        "callout_height_pct": 7.6,
+        "callout_width_pct": 35.4,
+        "accent_yellow_pct": 1.47,
+        "accent_red_pct": 2.65,
+        "accent_cyan_pct": 11.26,
+        "accent_green_pct": 1.26
+      },
+      "composition": {
+        "sky_top_pct": 10.0,
+        "hero_height_pct": 62.2,
+        "hero_area_pct": 29.7,
+        "hero_center_y_pct": 34.8,
+        "shot_scale_pct": {
+          "close-up": 74.7,
+          "medium": 18.4,
+          "wide": 6.9
+        }
+      },
+      "vfx": {
+        "fire_frame_presence_pct": 93.5,
+        "fire_area_p90_pct": 9.0,
+        "smoke_area_median_pct": 0.0,
+        "xray_cyan_presence_pct": 88.2,
+        "spark_flash_per_min": 0.6
+      }
+    },
+    {
+      "id": "codebruh_-_This_Is_NOT_Called_a_Bu",
+      "width": 1080,
+      "height": 1920,
+      "fps": 60.0,
+      "duration_s": 85.75,
+      "audio_design": {
+        "floor_p10_db": -40.9,
+        "median_db": -26.5,
+        "speech_p90_db": -16.9,
+        "peak_p99_db": -14.6,
+        "dynamic_range_db": 24.0,
+        "music_bed_likely": true,
+        "spectral_centroid_hz": 1150.0,
+        "band_share_low_pct": 32.2,
+        "band_share_mid_pct": 42.6,
+        "band_share_high_pct": 24.0,
+        "sfx_transients_per_min": 89.6,
+        "pause_count": 13,
+        "pause_median_s": 0.25,
+        "pauses_per_min": 9.1,
+        "est_speech_rate_wpm": 186.0
+      },
+      "pattern_interrupts": {
+        "count": 15,
+        "events_per_min": 10.5,
+        "gap_median_s": 3.38,
+        "gap_p25_s": 1.94,
+        "gap_p75_s": 6.56
+      },
+      "facial_acting": {
+        "blink_events": 0,
+        "blink_median_frames": null,
+        "blink_median_ms": null,
+        "head_turn_events": 0,
+        "head_turn_median_frames": null,
+        "head_turn_median_ms": null
+      },
+      "typography": {
+        "caption_samples": 14,
+        "caption_y_center_pct": 70.2,
+        "caption_height_pct": 3.57,
+        "caption_stroke_px_1080w": 1.9,
+        "callout_samples": 32,
+        "callout_y_center_pct": 48.2,
+        "callout_height_pct": 14.87,
+        "callout_width_pct": 32.4,
+        "accent_yellow_pct": 3.34,
+        "accent_red_pct": 0.7,
+        "accent_cyan_pct": 0.14,
+        "accent_green_pct": 0.06
+      },
+      "composition": {
+        "sky_top_pct": 7.8,
+        "hero_height_pct": 40.3,
+        "hero_area_pct": 25.7,
+        "hero_center_y_pct": 42.3,
+        "shot_scale_pct": {
+          "close-up": 33.3,
+          "medium": 40.6,
+          "wide": 26.1
+        }
+      },
+      "vfx": {
+        "fire_frame_presence_pct": 97.4,
+        "fire_area_p90_pct": 9.64,
+        "smoke_area_median_pct": 4.3,
+        "xray_cyan_presence_pct": 4.1,
+        "spark_flash_per_min": 0.0
+      }
+    },
+    {
+      "id": "codebruh_-_What_if_you_find_lonely",
+      "width": 1080,
+      "height": 1920,
+      "fps": 60.0,
+      "duration_s": 96.43,
+      "audio_design": {
+        "floor_p10_db": -42.3,
+        "median_db": -24.9,
+        "speech_p90_db": -16.9,
+        "peak_p99_db": -14.4,
+        "dynamic_range_db": 25.4,
+        "music_bed_likely": true,
+        "spectral_centroid_hz": 1125.0,
+        "band_share_low_pct": 33.8,
+        "band_share_mid_pct": 42.5,
+        "band_share_high_pct": 22.8,
+        "sfx_transients_per_min": 68.4,
+        "pause_count": 35,
+        "pause_median_s": 0.26,
+        "pauses_per_min": 21.8,
+        "est_speech_rate_wpm": 195.9
+      },
+      "pattern_interrupts": {
+        "count": 33,
+        "events_per_min": 20.5,
+        "gap_median_s": 2.38,
+        "gap_p25_s": 1.5,
+        "gap_p75_s": 4.0
+      },
+      "facial_acting": {
+        "blink_events": 0,
+        "blink_median_frames": null,
+        "blink_median_ms": null,
+        "head_turn_events": 0,
+        "head_turn_median_frames": null,
+        "head_turn_median_ms": null
+      },
+      "typography": {
+        "caption_samples": 41,
+        "caption_y_center_pct": 68.7,
+        "caption_height_pct": 4.38,
+        "caption_stroke_px_1080w": 1.9,
+        "callout_samples": 10,
+        "callout_y_center_pct": 47.0,
+        "callout_height_pct": 15.34,
+        "callout_width_pct": 29.8,
+        "accent_yellow_pct": 2.09,
+        "accent_red_pct": 0.45,
+        "accent_cyan_pct": 1.13,
+        "accent_green_pct": 0.15
+      },
+      "composition": {
+        "sky_top_pct": 0.0,
+        "hero_height_pct": 62.2,
+        "hero_area_pct": 36.7,
+        "hero_center_y_pct": 34.8,
+        "shot_scale_pct": {
+          "close-up": 79.5,
+          "medium": 12.8,
+          "wide": 7.7
+        }
+      },
+      "vfx": {
+        "fire_frame_presence_pct": 76.9,
+        "fire_area_p90_pct": 13.2,
+        "smoke_area_median_pct": 2.4,
+        "xray_cyan_presence_pct": 42.2,
+        "spark_flash_per_min": 19.9
+      }
+    },
+    {
+      "id": "codebruh_-_Why_your_ATM_PIN_only_h",
+      "width": 1080,
+      "height": 1920,
+      "fps": 60.0,
+      "duration_s": 80.19,
+      "audio_design": {
+        "floor_p10_db": -40.5,
+        "median_db": -27.1,
+        "speech_p90_db": -18.9,
+        "peak_p99_db": -16.6,
+        "dynamic_range_db": 21.6,
+        "music_bed_likely": true,
+        "spectral_centroid_hz": 1345.0,
+        "band_share_low_pct": 28.4,
+        "band_share_mid_pct": 43.9,
+        "band_share_high_pct": 26.7,
+        "sfx_transients_per_min": 74.1,
+        "pause_count": 13,
+        "pause_median_s": 0.26,
+        "pauses_per_min": 9.7,
+        "est_speech_rate_wpm": 178.6
+      },
+      "pattern_interrupts": {
+        "count": 27,
+        "events_per_min": 20.2,
+        "gap_median_s": 2.12,
+        "gap_p25_s": 1.56,
+        "gap_p75_s": 2.5
+      },
+      "facial_acting": {
+        "blink_events": 0,
+        "blink_median_frames": null,
+        "blink_median_ms": null,
+        "head_turn_events": 0,
+        "head_turn_median_frames": null,
+        "head_turn_median_ms": null
+      },
+      "typography": {
+        "caption_samples": 16,
+        "caption_y_center_pct": 68.7,
+        "caption_height_pct": 4.46,
+        "caption_stroke_px_1080w": 1.9,
+        "callout_samples": 23,
+        "callout_y_center_pct": 43.1,
+        "callout_height_pct": 8.44,
+        "callout_width_pct": 36.5,
+        "accent_yellow_pct": 1.98,
+        "accent_red_pct": 1.91,
+        "accent_cyan_pct": 18.08,
+        "accent_green_pct": 0.12
+      },
+      "composition": {
+        "sky_top_pct": 0.0,
+        "hero_height_pct": 62.2,
+        "hero_area_pct": 44.2,
+        "hero_center_y_pct": 34.8,
+        "shot_scale_pct": {
+          "close-up": 100.0,
+          "medium": 0.0,
+          "wide": 0.0
+        }
+      },
+      "vfx": {
+        "fire_frame_presence_pct": 90.0,
+        "fire_area_p90_pct": 6.61,
+        "smoke_area_median_pct": 1.6,
+        "xray_cyan_presence_pct": 82.9,
+        "spark_flash_per_min": 0.0
+      }
+    },
+    {
+      "id": "codebruh_-_Your_Tiger_secretly_LOV",
+      "width": 1080,
+      "height": 1920,
+      "fps": 60.0,
+      "duration_s": 115.27,
+      "audio_design": {
+        "floor_p10_db": -47.4,
+        "median_db": -28.3,
+        "speech_p90_db": -18.4,
+        "peak_p99_db": -15.4,
+        "dynamic_range_db": 29.0,
+        "music_bed_likely": true,
+        "spectral_centroid_hz": 1148.0,
+        "band_share_low_pct": 31.9,
+        "band_share_mid_pct": 42.7,
+        "band_share_high_pct": 24.1,
+        "sfx_transients_per_min": 80.2,
+        "pause_count": 47,
+        "pause_median_s": 0.26,
+        "pauses_per_min": 24.5,
+        "est_speech_rate_wpm": 193.7
+      },
+      "pattern_interrupts": {
+        "count": 37,
+        "events_per_min": 19.3,
+        "gap_median_s": 2.38,
+        "gap_p25_s": 1.5,
+        "gap_p75_s": 5.0
+      },
+      "facial_acting": {
+        "blink_events": 0,
+        "blink_median_frames": null,
+        "blink_median_ms": null,
+        "head_turn_events": 0,
+        "head_turn_median_frames": null,
+        "head_turn_median_ms": null
+      },
+      "typography": {
+        "caption_samples": 51,
+        "caption_y_center_pct": 70.2,
+        "caption_height_pct": 3.54,
+        "caption_stroke_px_1080w": 1.9,
+        "callout_samples": 7,
+        "callout_y_center_pct": 42.7,
+        "callout_height_pct": 14.9,
+        "callout_width_pct": 68.5,
+        "accent_yellow_pct": 0.98,
+        "accent_red_pct": 0.56,
+        "accent_cyan_pct": 6.78,
+        "accent_green_pct": 5.0
+      },
+      "composition": {
+        "sky_top_pct": 5.6,
+        "hero_height_pct": 62.2,
+        "hero_area_pct": 41.4,
+        "hero_center_y_pct": 34.8,
+        "shot_scale_pct": {
+          "close-up": 91.4,
+          "medium": 7.5,
+          "wide": 1.1
+        }
+      },
+      "vfx": {
+        "fire_frame_presence_pct": 72.9,
+        "fire_area_p90_pct": 4.56,
+        "smoke_area_median_pct": 0.5,
+        "xray_cyan_presence_pct": 84.6,
+        "spark_flash_per_min": 1.0
+      }
+    },
+    {
+      "id": "codebruh_-_Your_grill_needs_these_",
+      "width": 1080,
+      "height": 1920,
+      "fps": 60.0,
+      "duration_s": 101.97,
+      "audio_design": {
+        "floor_p10_db": -39.5,
+        "median_db": -21.8,
+        "speech_p90_db": -13.8,
+        "peak_p99_db": -11.7,
+        "dynamic_range_db": 25.7,
+        "music_bed_likely": true,
+        "spectral_centroid_hz": 1341.0,
+        "band_share_low_pct": 29.0,
+        "band_share_mid_pct": 42.4,
+        "band_share_high_pct": 27.7,
+        "sfx_transients_per_min": 68.3,
+        "pause_count": 38,
+        "pause_median_s": 0.235,
+        "pauses_per_min": 22.4,
+        "est_speech_rate_wpm": 189.8
+      },
+      "pattern_interrupts": {
+        "count": 28,
+        "events_per_min": 16.5,
+        "gap_median_s": 3.0,
+        "gap_p25_s": 1.62,
+        "gap_p75_s": 5.62
+      },
+      "facial_acting": {
+        "blink_events": 0,
+        "blink_median_frames": null,
+        "blink_median_ms": null,
+        "head_turn_events": 0,
+        "head_turn_median_frames": null,
+        "head_turn_median_ms": null
+      },
+      "typography": {
+        "caption_samples": 57,
+        "caption_y_center_pct": 68.7,
+        "caption_height_pct": 11.77,
+        "caption_stroke_px_1080w": 1.9,
+        "callout_samples": 0,
+        "callout_y_center_pct": null,
+        "callout_height_pct": null,
+        "callout_width_pct": null,
+        "accent_yellow_pct": 3.3,
+        "accent_red_pct": 1.71,
+        "accent_cyan_pct": 1.14,
+        "accent_green_pct": 22.36
+      },
+      "composition": {
+        "sky_top_pct": 1.4,
+        "hero_height_pct": 62.2,
+        "hero_area_pct": 45.6,
+        "hero_center_y_pct": 34.8,
+        "shot_scale_pct": {
+          "close-up": 97.6,
+          "medium": 2.4,
+          "wide": 0.0
+        }
+      },
+      "vfx": {
+        "fire_frame_presence_pct": 94.6,
+        "fire_area_p90_pct": 5.85,
+        "smoke_area_median_pct": 1.9,
+        "xray_cyan_presence_pct": 57.8,
+        "spark_flash_per_min": 0.0
+      }
+    }
+  ]
+}

@@ -16,6 +16,12 @@ Before designing a single shot, load these repo-measured files — **never guess
   - Captions **`3.22/s`** (`0.233 s` hold, hard **`1-frame` swap**).
   - Yellow comic callouts: **`2-frame` (`33–55 ms`) pop-in**, **`1.05×` overshoot**, **`1.52 s` hold**.
   - **Audio → Motion Sync**: **`-100 ms` visual lead** (start cuts, actions & captions `0.10 s` *before* voice onset).
+- **`CRAFT.md`** & `references/craft_numbers.json` — exact pacing, audio, typography & framing DNA across all 15 Shorts (excluding #2 script/storytelling):
+  - **Pattern interrupts**: **`19.3/min`** (fresh visual reset every **`2.38 s`**, IQR `1.5–4.0 s`).
+  - **Audio & SFX**: `100%` steady music bed (`floor -42.3 dB` under `speech -18.3 dB`, `DR 25.1 dB`), **`77.1` SFX transients/min**, **`14.6` pauses/min** (`0.25 s`), **`178.6 WPM`** cadence.
+  - **Typography**: white caption **`Y = 68.7%`** (`H = 4.46%`), yellow callout **`Y = 42.9%`** (`W = 33.9%`), accent share yellow `1.47%` / red `0.92%` / cyan `1.8%` / green `1.26%`.
+  - **Composition**: open top sky only **`1.2%`** (high-3/4 angle pushes horizon above frame!).
+  - **Facial micro-acting**: blink **`6.0 f`** (`100 ms`), head-turn **`8.0 f`** (`133.3 ms`) @ `60 fps`.
 - **`threejs-kit/director/shot-library.json`** — 12 ready-to-use camera & blocking presets (`establishing_kneel_rear`, `mechanical_rear_3_4`, `worms_eye_under_prop`, `xray_cutaway_side`, `macro_45_topdown`, `side_crouch_action`, `tight_recoil_closeup`, `side_tracking_locomotion`, `front_shelf_reveal`, `reverse_climax_over_prop`, `warning_wide_pullback`, `vertical_gauge_insert`).
 
 ## 2. Two-Stage Directing Rule (Save Time & Catch Bugs Early!)
