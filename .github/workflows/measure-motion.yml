@@ -1,0 +1,162 @@
+name: Measure Motion Style (MOTION.md)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Tag GitHub Release berisi seluruh video referensi"
+        required: false
+        type: string
+        default: "refs-v1"
+      windows:
+        description: "Jumlah jendela native-60fps per video (default 6)"
+        required: false
+        type: string
+        default: "6"
+      window_s:
+        description: "Durasi tiap jendela dalam detik (default 8)"
+        required: false
+        type: string
+        default: "8"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: measure-motion-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix_json: ${{ steps.list_assets.outputs.matrix_json }}
+
+    steps:
+      - name: List all reference videos in GitHub Release
+        id: list_assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          from pathlib import Path
+
+          tag = os.environ.get("TAG", "refs-v1")
+          repo = os.environ["REPO"]
+          res = subprocess.run(["gh", "release", "view", tag, "--repo", repo, "--json", "assets"], capture_output=True, text=True, check=True)
+          assets = json.loads(res.stdout).get("assets", [])
+          exts = {".mp4", ".mov", ".mkv", ".webm", ".m4v"}
+          items = []
+          for idx, a in enumerate(sorted(assets, key=lambda x: x["name"]), start=1):
+              name = a["name"]
+              if Path(name).suffix.lower() not in exts:
+                  continue
+              safe_id = re.sub(r"[^A-Za-z0-9_-]+", "_", Path(name).stem).strip("_")[:34] or f"vid{idx:02d}"
+              items.append({"index": idx, "id": safe_id, "asset": name})
+          if not items:
+              raise SystemExit(f"No videos found in release '{tag}'")
+          print(f"Found {len(items)} reference videos in release '{tag}'.")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"matrix_json={json.dumps(items[:20])}\n")
+          PY
+
+  measure:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        video: ${{ fromJson(needs.prepare.outputs.matrix_json) }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ffmpeg, opencv & numpy
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          fi
+          pip install --no-cache-dir opencv-python-headless numpy
+
+      - name: Download video from Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+          ASSET: ${{ matrix.video.asset }}
+        run: |
+          mkdir -p _vid
+          gh release download "$TAG" --pattern "$ASSET" --dir _vid
+
+      - name: Measure native-FPS pure camera, character & UI motion
+        env:
+          ASSET: ${{ matrix.video.asset }}
+          VID_ID: ${{ matrix.video.id }}
+          WINDOWS: ${{ inputs.windows }}
+          WINDOW_S: ${{ inputs.window_s }}
+        run: |
+          mkdir -p motion_parts
+          python scripts/measure_motion_style.py "_vid/${ASSET}" \
+            --id "$VID_ID" \
+            --out "motion_parts/${VID_ID}.json" \
+            --windows "${WINDOWS:-6}" \
+            --window-s "${WINDOW_S:-8}"
+          rm -rf _vid
+
+      - name: Upload per-video motion JSON
+        uses: actions/upload-artifact@v4
+        with:
+          name: motion-part-${{ matrix.video.index }}
+          path: motion_parts/
+          retention-days: 3
+
+  aggregate:
+    needs: measure
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download all per-video motion JSONs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: motion-part-*
+          merge-multiple: true
+          path: motion_parts/
+
+      - name: Setup Python 3.12 & numpy
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate MOTION.md & references/motion_numbers.json
+        run: |
+          pip install --no-cache-dir numpy
+          mkdir -p references
+          python scripts/aggregate_motion_md.py \
+            --in-dir motion_parts \
+            --out-md MOTION.md \
+            --out-json references/motion_numbers.json
+          head -n 60 MOTION.md
+
+      - name: Upload MOTION.md bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: motion-numbers
+          path: |
+            MOTION.md
+            references/motion_numbers.json
+            motion_parts/
+          retention-days: 7
