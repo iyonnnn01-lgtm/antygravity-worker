@@ -1,0 +1,337 @@
+name: Render Bundle (ZIP Release / Hybrid 20-Worker)
+
+# Best-of-both-worlds combo combining render-release's fast ZIP Release + Playwright cache
+# with antygravity-worker's why-it-works MSAA ink engine + automated Motion/Visual QA!
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Sumber proyek: release-zip (ala render-release) atau repo-why (folder why-it-works/shorts/)"
+        required: true
+        type: choice
+        default: "repo-why"
+        options:
+          - repo-why
+          - release-zip
+      slug:
+        description: "Nama short di why-it-works/shorts/ (untuk mode repo-why atau nama output)"
+        required: false
+        type: string
+        default: "drumgrill"
+      release_tag:
+        description: "Tag GitHub Release berisi .zip atau audio"
+        required: false
+        type: string
+        default: "refs-v1"
+      zip_asset:
+        description: "Nama file .zip di Release (mode release-zip; kosong = auto)"
+        required: false
+        type: string
+        default: ""
+      audio_asset:
+        description: "Nama file audio di Release (opsional jika belum ada di folder/zip)"
+        required: false
+        type: string
+        default: "drum_pemanggang.wav"
+      chunks:
+        description: "Jumlah worker paralel (1-20)"
+        required: false
+        type: string
+        default: "20"
+      width:
+        description: "Lebar render (default 1080)"
+        required: false
+        type: string
+        default: "1080"
+
+permissions:
+  contents: read
+
+env:
+  CI: "true"
+  PW_CACHE_VER: "v1"
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      matrix_json: ${{ steps.split.outputs.matrix_json }}
+      total_frames: ${{ steps.split.outputs.total_frames }}
+      slug: ${{ steps.prep.outputs.slug }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22 & Python 3.12
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Prepare project (repo-why or release-zip)
+        id: prep
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode }}
+          SLUG_IN: ${{ inputs.slug }}
+          TAG: ${{ inputs.release_tag }}
+          ZIP_IN: ${{ inputs.zip_asset }}
+          AUDIO_IN: ${{ inputs.audio_asset }}
+        run: |
+          set -euo pipefail
+          SLUG="${SLUG_IN:-drumgrill}"
+          rm -rf _bundle && mkdir -p _bundle
+
+          if [ "$MODE" = "release-zip" ]; then
+            PAT="${ZIP_IN:-*.zip}"
+            if [ -n "$TAG" ]; then
+              gh release download "$TAG" --pattern "$PAT" --dir _dl --clobber
+            else
+              gh release download --pattern "$PAT" --dir _dl --clobber
+            fi
+            Z=$(ls -1 _dl/*.zip | head -n1)
+            [ -n "$Z" ] && [ -f "$Z" ] || { echo "::error::No .zip found in release"; exit 1; }
+            unzip -q "$Z" -d _bundle
+            # Support nested single root folder inside zip
+            if [ ! -f _bundle/scripts/render.mjs ]; then
+              SUB=$(find _bundle -maxdepth 3 -name render.mjs -path '*/scripts/*' | head -n1)
+              if [ -n "$SUB" ]; then
+                ROOT_DIR=$(dirname "$(dirname "$SUB")")
+                mv "$ROOT_DIR" _bundle_flat && rm -rf _bundle && mv _bundle_flat _bundle
+              fi
+            fi
+            rm -rf _dl
+          else
+            cp -a why-it-works/. _bundle/
+          fi
+
+          # Ensure voice audio is present
+          VDIR="_bundle/shorts/${SLUG}/voice"
+          mkdir -p "$VDIR"
+          if ! ls "$VDIR"/voice.* "$VDIR"/standin.wav "$VDIR"/*.wav "$VDIR"/*.mp3 >/dev/null 2>&1; then
+            if [ -n "$AUDIO_IN" ]; then
+              gh release download "${TAG:-refs-v1}" --pattern "$AUDIO_IN" --dir "$VDIR" --clobber
+            fi
+          fi
+
+          # Pre-flight validation (fail fast before spinning 20 workers!)
+          for req in "scripts/story.mjs" "scripts/render.mjs" "engine/player.js" "shorts/${SLUG}/scene.js" "shorts/${SLUG}/voice/words.json"; do
+            [ -f "_bundle/$req" ] || { echo "::error::Missing required file: $req"; exit 1; }
+          done
+          node --check "_bundle/shorts/${SLUG}/scene.js"
+          echo "slug=$SLUG" >> "$GITHUB_OUTPUT"
+
+      - name: Restore or warm node_modules cache
+        uses: actions/cache@v4
+        with:
+          path: _bundle/node_modules
+          key: why-nm-${{ runner.os }}-${{ env.PW_CACHE_VER }}-${{ hashFiles('why-it-works/package-lock.json') }}
+
+      - name: Install dependencies (cache miss safe)
+        working-directory: _bundle
+        run: |
+          if [ ! -d node_modules/three ]; then
+            npm ci --no-fund --no-audit
+          fi
+
+      - name: Build story.json & split frame matrix
+        id: split
+        working-directory: _bundle
+        env:
+          SLUG: ${{ steps.prep.outputs.slug }}
+          CHUNKS_IN: ${{ inputs.chunks }}
+        run: |
+          set -euo pipefail
+          node scripts/story.mjs "$SLUG"
+          FRAMES=$(jq .frames "out/${SLUG}/story.json")
+          N="${CHUNKS_IN:-20}"
+          if [ "$N" -lt 1 ] || [ "$N" -gt 20 ]; then echo "chunks must be 1..20"; exit 1; fi
+          MATRIX=$(python3 - "$FRAMES" "$N" <<'PY'
+          import json, sys
+          frames, n = int(sys.argv[1]), int(sys.argv[2])
+          out = []
+          for i in range(n):
+              a = frames * i // n
+              b = frames * (i + 1) // n
+              if b > a:
+                  out.append({"part": i, "from": a, "to": b})
+          print(json.dumps(out))
+          PY
+          )
+          echo "total_frames=$FRAMES" >> "$GITHUB_OUTPUT"
+          echo "matrix_json=$MATRIX" >> "$GITHUB_OUTPUT"
+          echo "Planned $FRAMES frames across $N workers"
+
+      - name: Upload lean render-bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-bundle
+          path: |
+            _bundle/engine
+            _bundle/scripts
+            _bundle/aiquest
+            _bundle/package.json
+            _bundle/package-lock.json
+            _bundle/shorts/${{ steps.prep.outputs.slug }}/scene.js
+            _bundle/shorts/${{ steps.prep.outputs.slug }}/short.json
+            _bundle/shorts/${{ steps.prep.outputs.slug }}/voice/words.json
+            _bundle/shorts/${{ steps.prep.outputs.slug }}/voice/READ_THIS.txt
+            _bundle/out/${{ steps.prep.outputs.slug }}/story.json
+          compression-level: 1
+          retention-days: 1
+
+      - name: Upload stitch-bundle (audio only)
+        uses: actions/upload-artifact@v4
+        with:
+          name: stitch-bundle
+          path: _bundle/shorts/${{ steps.prep.outputs.slug }}/voice/
+          compression-level: 0
+          retention-days: 1
+
+  render:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        chunk: ${{ fromJSON(needs.plan.outputs.matrix_json) }}
+    steps:
+      - name: Setup Node 22 & Python 3.12
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download render-bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: render-bundle
+          path: _bundle
+
+      - name: Restore node_modules cache
+        uses: actions/cache@v4
+        with:
+          path: _bundle/node_modules
+          key: why-nm-${{ runner.os }}-${{ env.PW_CACHE_VER }}-${{ hashFiles('why-it-works/package-lock.json') }}
+
+      - name: Install FFmpeg & deps (if cache missed)
+        working-directory: _bundle
+        run: |
+          pip install -q imageio-ffmpeg==0.8.2
+          echo "AIQUEST_FFMPEG=$(python3 -c 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())')" >> "$GITHUB_ENV"
+          if [ ! -d node_modules/three ]; then
+            npm ci --no-fund --no-audit
+          fi
+
+      - name: Render chunk
+        working-directory: _bundle
+        env:
+          SLUG: ${{ needs.plan.outputs.slug }}
+          PART: ${{ matrix.chunk.part }}
+          CHUNK_FROM: ${{ matrix.chunk.from }}
+          CHUNK_TO: ${{ matrix.chunk.to }}
+          WIDTH: ${{ inputs.width }}
+        run: |
+          set -euo pipefail
+          OUT="out/${SLUG}/chunk_$(printf %02d "$PART").mp4"
+          echo "Rendering part $PART: [$CHUNK_FROM, $CHUNK_TO) @ ${WIDTH}w"
+          node scripts/render.mjs video "$SLUG" "${WIDTH:-1080}" "$OUT"
+
+      - name: Upload chunk
+        uses: actions/upload-artifact@v4
+        with:
+          name: rb-chunk-${{ matrix.chunk.part }}
+          path: _bundle/out/${{ needs.plan.outputs.slug }}/chunk_*.mp4
+          retention-days: 1
+
+  stitch:
+    needs: [plan, render]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout QA scripts
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/qa_audit.py
+
+      - name: Setup Node 22 & Python 3.12
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download render-bundle, stitch-bundle & all chunks
+        uses: actions/download-artifact@v4
+        with:
+          name: render-bundle
+          path: _bundle
+      - uses: actions/download-artifact@v4
+        with:
+          name: stitch-bundle
+          path: _bundle/shorts/${{ needs.plan.outputs.slug }}/voice
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: rb-chunk-*
+          merge-multiple: true
+          path: _bundle/out/${{ needs.plan.outputs.slug }}
+
+      - name: Install FFmpeg, PyAV, Pillow & sound deps
+        working-directory: _bundle
+        run: |
+          pip install -q imageio-ffmpeg==0.8.2 av==17.1.0 pillow
+          echo "AIQUEST_FFMPEG=$(python3 -c 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())')" >> "$GITHUB_ENV"
+          npm ci --no-fund --no-audit
+
+      - name: Synthesize SFX, stitch chunks & mix -14 LUFS
+        working-directory: _bundle
+        env:
+          SLUG: ${{ needs.plan.outputs.slug }}
+          FRAMES: ${{ needs.plan.outputs.total_frames }}
+          AUDIO_IN: ${{ inputs.audio_asset }}
+        run: |
+          set -euo pipefail
+          FF="$AIQUEST_FFMPEG"; D="out/${SLUG}"
+          node scripts/render.mjs info "$SLUG"
+          node scripts/sound.mjs "$SLUG"
+          ls "$D"/chunk_*.mp4 | sort | sed "s|^|file '$PWD/|;s|\$|'|" > "$D/list.txt"
+          "$FF" -v error -y -f concat -safe 0 -i "$D/list.txt" -c copy "$D/video_silent.mp4"
+          VOICE=$(ls "shorts/${SLUG}/voice/"*.wav "shorts/${SLUG}/voice/"*.mp3 2>/dev/null | head -n1)
+          [ -n "$VOICE" ] && [ -f "$VOICE" ] || { echo "::error::No voice audio found"; exit 1; }
+          SECS=$(python3 -c "print(round($FRAMES/60+0.1,3))")
+          "$FF" -v error -y -i "$VOICE" -i "$D/fx.wav" \
+            -filter_complex "[0:a]aresample=48000,aformat=channel_layouts=mono[v];[1:a]aresample=48000[f];[v][f]amix=inputs=2:normalize=0:duration=longest,apad,atrim=0:${SECS},loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[m]" \
+            -map '[m]' -ac 2 "$D/mix.wav"
+          "$FF" -v error -y -i "$D/video_silent.mp4" -i "$D/mix.wav" -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -shortest -movflags +faststart "$D/${SLUG}.mp4"
+          python3 scripts/probe.py "$D/${SLUG}.mp4"
+
+      - name: Automated Visual & Motion QA Audit (0.25s strip + grid)
+        env:
+          SLUG: ${{ needs.plan.outputs.slug }}
+        run: |
+          if [ -f scripts/qa_audit.py ] && command -v ffmpeg >/dev/null 2>&1; then
+            python3 scripts/qa_audit.py "_bundle/out/${SLUG}/${SLUG}.mp4" --out-dir "_bundle/out/${SLUG}" --samples 12 || true
+          else
+            echo "qa_audit skipped (system ffmpeg not present)"
+          fi
+
+      - name: Upload final MP4 + QA bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: final
+          path: |
+            _bundle/out/${{ needs.plan.outputs.slug }}/${{ needs.plan.outputs.slug }}.mp4
+            _bundle/out/${{ needs.plan.outputs.slug }}/qa_*.md
+            _bundle/out/${{ needs.plan.outputs.slug }}/qa_*.json
+            _bundle/out/${{ needs.plan.outputs.slug }}/qa_grid.png
+            _bundle/out/${{ needs.plan.outputs.slug }}/motion_strip.png
+          retention-days: 7

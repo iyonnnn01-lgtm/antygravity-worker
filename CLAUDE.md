@@ -81,9 +81,13 @@ Read the relevant `SKILL.md` before executing each phase:
 - `vfx/toon-particles.js` & `overlays/explainer-hud.js` — Deterministic particles, badges & analog gauges.
 
 ## GitHub Actions Cloud Workflows (`.github/workflows/`)
+- **`render-bundle.yml`** — **Hybrid `render-release`-style 20-worker Render Server** (`plan → render (20) → stitch` with `node_modules` cache, lean `render-bundle` + `stitch-bundle`, **`qa_audit.py` + `motion_strip.png`**, supports **`mode=release-zip`** OR **`mode=repo-why`**).
+- `render-why.yml` — Renders any `why-it-works/shorts/<slug>` short directly with `drum_pemanggang.wav` / Release audio.
 - `mp3-to-video.yml` — End-to-end parallel MP3 → Whisper → Three.js render → MP4 using user's original MP3.
 - `remake.yml` — Reference video → `probe_spec.py` → parallel Three.js render → `compare_sheet.png`.
-- `analyze-batch.yml` — Parallel Style DNA analysis across videos uploaded to Release `refs-v1` (up to 2 GB/file) or `references/videos/`.
-- `skills.yml` — Verify/run installed skills.
-- `worker.yml` — General-purpose cloud tool runner.
-- `edge-tts.yml` — Optional TTS helper (only when the user doesn't bring their own MP3).
+- `measure-style.yml` / `measure-motion.yml` / `measure-craft.yml` — 15-worker parallel extractors generating `STYLE.md`, `MOTION.md`, and `CRAFT.md`.
+- `analyze-batch.yml`, `skills.yml`, `worker.yml`, `edge-tts.yml` (optional).
+
+## Combo Release Packaging (`scripts/`)
+- `scripts/pack_project.py <slug> --out dist/<slug>.zip` — Packages a single `why-it-works` short into a clean `.zip` for GitHub Release rendering (`render-bundle.yml` with `mode=release-zip`).
+- `scripts/build_skill_bundle.py --version v1.0.0` — Builds an installable `.skill` bundle in `skill-releases/`.
