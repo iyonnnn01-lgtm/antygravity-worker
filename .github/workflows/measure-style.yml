@@ -1,0 +1,155 @@
+name: Measure Style Numbers (STYLE.md)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Tag GitHub Release berisi seluruh video referensi"
+        required: false
+        type: string
+        default: "refs-v1"
+      flow_step_s:
+        description: "Interval sampling detik (0.25 = rapat & akurat untuk kamera/cut)"
+        required: false
+        type: string
+        default: "0.25"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: measure-style-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix_json: ${{ steps.list_assets.outputs.matrix_json }}
+
+    steps:
+      - name: List all reference videos in GitHub Release
+        id: list_assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          from pathlib import Path
+
+          tag = os.environ.get("TAG", "refs-v1")
+          repo = os.environ["REPO"]
+          res = subprocess.run(["gh", "release", "view", tag, "--repo", repo, "--json", "assets"], capture_output=True, text=True, check=True)
+          assets = json.loads(res.stdout).get("assets", [])
+          exts = {".mp4", ".mov", ".mkv", ".webm", ".m4v"}
+          items = []
+          for idx, a in enumerate(sorted(assets, key=lambda x: x["name"]), start=1):
+              name = a["name"]
+              if Path(name).suffix.lower() not in exts:
+                  continue
+              safe_id = re.sub(r"[^A-Za-z0-9_-]+", "_", Path(name).stem).strip("_")[:34] or f"vid{idx:02d}"
+              items.append({"index": idx, "id": safe_id, "asset": name})
+          if not items:
+              raise SystemExit(f"No videos found in release '{tag}'")
+          print(f"Found {len(items)} reference videos in release '{tag}'.")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"matrix_json={json.dumps(items[:20])}\n")
+          PY
+
+  measure:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        video: ${{ fromJson(needs.prepare.outputs.matrix_json) }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ffmpeg, opencv & numpy
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          fi
+          pip install --no-cache-dir opencv-python-headless numpy
+
+      - name: Download video from Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+          ASSET: ${{ matrix.video.asset }}
+        run: |
+          mkdir -p _vid
+          gh release download "$TAG" --pattern "$ASSET" --dir _vid
+
+      - name: Measure outlines, colour, lighting, camera motion & shot duration
+        env:
+          ASSET: ${{ matrix.video.asset }}
+          VID_ID: ${{ matrix.video.id }}
+          STEP: ${{ inputs.flow_step_s }}
+        run: |
+          mkdir -p style_parts
+          python scripts/measure_style_numbers.py "_vid/${ASSET}" \
+            --id "$VID_ID" \
+            --out "style_parts/${VID_ID}.json" \
+            --flow-step-s "${STEP:-0.25}"
+          rm -rf _vid
+
+      - name: Upload per-video measurements
+        uses: actions/upload-artifact@v4
+        with:
+          name: style-part-${{ matrix.video.index }}
+          path: style_parts/
+          retention-days: 3
+
+  aggregate:
+    needs: measure
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download all per-video measurement JSONs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: style-part-*
+          merge-multiple: true
+          path: style_parts/
+
+      - name: Setup Python 3.12 & numpy
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate STYLE.md & references/style_numbers.json
+        run: |
+          pip install --no-cache-dir numpy
+          mkdir -p references
+          python scripts/aggregate_style_md.py \
+            --in-dir style_parts \
+            --out-md STYLE.md \
+            --out-json references/style_numbers.json
+          head -n 60 STYLE.md
+
+      - name: Upload STYLE.md bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: style-numbers
+          path: |
+            STYLE.md
+            references/style_numbers.json
+            style_parts/
+          retention-days: 7
