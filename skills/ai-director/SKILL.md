@@ -48,6 +48,13 @@ Before designing a single shot, load these repo-measured files — **never guess
 - **Burst + Hold Rhythm**: `0.25 s` snappy spring action burst → `0.60 s` readable pose hold, paired with `impactShake()`, `impactBurst` rays, `look: 'wide'` shock expressions, and **`-100 ms` visual lead** ahead of `emphasis.json` voice peaks.
 - **Earshot SFX (`why-it-works/scripts/sound_earshot.py`)**: `render-bundle.yml` defaults to `sfx_engine=earshot` (`Leonxlnx/earshot`). You can pass either classic types (`'thud'`, `'buzz'`, `'whoosh'`) OR descriptive prompts directly in `sounds[]` (e.g. `[tBounce, "heavy hollow steel barrel clang", 0.32]`), with automatic fallback to `sound.mjs`. For OpenCode/Claude local audio authoring, `earshot` can also be added as an MCP server (`pip install "earshot[mcp] @ git+https://github.com/Leonxlnx/earshot"`).
 
+### Rule 6 — Visible Cause & Action Trigger Law ("Every Change MUST Have a Physical Trigger!")
+- **Never snap or teleport a transformation** (color change, split object, attached legs/hinges/grate, drilled hole) out of nowhere!
+- Every change **MUST** be driven visibly on screen by an animated tool + physical action **before/during** the result:
+  - **Painting**: show spray can / brush sweeping across the surface + paint mist droplets while color smoothly transitions (`lerp`).
+  - **Cutting / Splitting**: keep the object closed while a saw/grinder + glowing cut line + flying spark shower (`createSparkShower`) travel along the seam, and open/split ONLY after the cut finishes.
+  - **Welding / Drilling**: show torch/drill + multi-particle flying sparks radiating from the exact joint being attached (`createSparkShower`) as parts spring into place.
+
 ```json
 {
   "title": "Example Explainer",

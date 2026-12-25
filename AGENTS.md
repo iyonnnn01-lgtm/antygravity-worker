@@ -10,3 +10,4 @@ Follow the **5 Mandatory Working Rules** in `skills/ai-director/SKILL.md` and th
 3. **Compare `REF | REMAKE` frames side-by-side** against reference frames from `refs-v1` before advancing.
 4. **Split `.glb` CC0 + Code Mechanisms**: use `.glb` models for complex animals/vehicles/props and Three.js code for moving joints, hinges, X-rays, and `ExtrudeGeometry` shells.
 5. **Follow Trigger & Timing Law** (`STYLE.md`, `MOTION.md`, `CRAFT.md`): `0.0–1.5 s` immediate kinetic hook, close-up priority (`~88%`), `0.25 s` burst + `0.60 s` hold, `-100 ms` visual lead, and `impactShake()` + `impactBurst` + shock expressions on consequences.
+6. **Every Visual Change MUST Have a Visible Trigger ("No Magic Snaps")**: Never snap colors, split objects, or pop parts out of nowhere — always animate the physical tool + action first (spray can + mist sweep while painting; grinder + glowing cut line + spark shower before lid opens; welding torch + flying sparks on every joint).

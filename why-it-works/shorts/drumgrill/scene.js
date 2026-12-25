@@ -670,9 +670,9 @@ export function build(world, story) {
         }
         heroShadow.position.set(-0.95 - recoil * 0.28, 0, 1.45 + recoil * 0.15)
         cam = keys(t, [
-          [tGlow, 1.85, 2.15, 4.8, -0.35, 1.25, 0.55],
-          [tBlister + 0.15, 1.65, 2.05, 4.4, -0.45, 1.22, 0.62],
-          [tChoke, 1.95, 2.1, 4.6, -0.25, 1.22, 0.45],
+          [tGlow, 2.05, 2.15, 5.2, -0.45, 1.25, 0.55],
+          [tBlister + 0.15, 1.85, 2.05, 4.85, -0.55, 1.22, 0.65],
+          [tChoke, 2.05, 2.1, 4.9, -0.35, 1.22, 0.45],
         ])
         focus = [0, 1.2, 0.3]; span = 2.8
       } else if (t < tClose) {
@@ -696,11 +696,13 @@ export function build(world, story) {
         ])
         focus = [0, 1.1, 0]; span = 2.8
       } else if (t < tHeavy) {
-        // BEAT 7: Elevated 45° macro straight onto burning coals & welded steel grate!
+        // BEAT 7: Elevated 45° macro straight onto burning coals & welded steel grate with flying weld sparks!
         activeHero.root.visible = t >= tWeld2; heroShadow.visible = activeHero.root.visible
-        torch.visible = t >= tWeld2 && t < tGrate + 0.15
-        sparkBall.visible = t >= tWeld2 && t < tGrate - 0.15
-        activeHero.set({pelvis: [-1.45, 0.95, 0.85], yaw: -0.45, lean: 0.3, hands: {R: [-0.35, 1.22, 0.1], L: [-1.05, 1.15, 0.65]}})
+        const welding2 = t >= tWeld2 && t < tGrate + 0.15
+        torch.visible = welding2
+        const weldGrateP = [-0.35 + Math.sin(t * 9) * 0.25, 1.18, 0.08]
+        sparks.update(t, welding2, weldGrateP)
+        activeHero.set({pelvis: [-1.45, 0.95, 0.85], yaw: -0.45, lean: 0.3, hands: {R: weldGrateP, L: [-1.05, 1.15, 0.65]}})
         heroShadow.position.set(-1.45, 0, 0.85)
         if (t < tWeld2) {
           heroSteak.sg.visible = true
@@ -747,23 +749,24 @@ export function build(world, story) {
           [tShelf, -1.45, 2.05, 4.0, -0.1, 1.2, 0.45],
         ])
       } else if (t < tWarn) {
-        // BEAT 10: Reverse 3/4 climax — hero cleanly on RIGHT of closed drum (ZERO occlusion!)
-        drill.visible = t >= tDrill && t < tCoil
-        sparkBall.visible = t >= tDrill && t < tCoil - 0.3
+        // BEAT 10: Reverse 3/4 climax — hero cleanly on RIGHT of closed drum (stays well inside right edge!)
+        const drilling = t >= tDrill && t < tCoil
+        drill.visible = drilling
+        sparks.update(t, t >= tDrill && t < tCoil - 0.2, [0.0, 1.52, 0.32])
         const wave = t >= tTherm - 0.3
         activeHero.set({
-          pelvis: [1.45, 0.95, 0.2], yaw: -2.05, lean: 0.05,
+          pelvis: [1.32, 0.95, 0.2], yaw: -2.05, lean: 0.05,
           head: [0.1, 0, 0],
           hands: {
-            R: drill.visible ? [0.22, 1.55, 0.35] : wave ? [1.28, 1.78 + Math.sin(t * 14) * 0.12, 0.42] : [1.32, 1.0, 0.42],
-            L: wave ? [1.62, 1.75 + Math.cos(t * 14) * 0.12, 0.05] : [1.55, 1.02, -0.02],
+            R: drill.visible ? [0.16, 1.55, 0.35] : wave ? [1.18, 1.78 + Math.sin(t * 14) * 0.12, 0.42] : [1.22, 1.0, 0.42],
+            L: wave ? [1.5, 1.75 + Math.cos(t * 14) * 0.12, 0.05] : [1.45, 1.02, -0.02],
           },
         })
-        heroShadow.position.set(1.45, 0, 0.2)
+        heroShadow.position.set(1.32, 0, 0.2)
         cam = keys(t, [
-          [tRib, 1.35, 2.55, 5.2, 0.45, 1.25, 0.0],
-          [tDrill, 0.95, 2.25, 4.1, 0.3, 1.4, 0.15],
-          [tWarn, 1.65, 2.45, 4.9, 0.5, 1.25, 0.0],
+          [tRib, 1.45, 2.55, 5.6, 0.55, 1.25, 0.0],
+          [tDrill, 1.05, 2.25, 4.4, 0.35, 1.4, 0.15],
+          [tWarn, 1.7, 2.45, 5.3, 0.55, 1.25, 0.0],
         ])
         fov = 40; focus = [0.4, 1.2, 0]; span = 3.8
       } else {

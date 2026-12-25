@@ -236,3 +236,70 @@ export function drawClampedLabel(c, text, x, y, size = 92, color = '#ffc335', sc
   c.restore()
   return {x: cx, y: cy}
 }
+
+/**
+ * Multi-particle radiating spark shower for cutting & welding joints (deterministic).
+ */
+export function createSparkShower(parent, count = 12) {
+  const root = group(parent, [0, 0, 0])
+  const core = solid(root, new T.IcosahedronGeometry(0.085, 0), new T.MeshBasicMaterial({color: 0xffffff}), [0, 0, 0], false)
+  core.layers.set(1)
+  const streaks = []
+  const rng = seeded(77)
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2 + rng() * 0.4
+    const el = -0.3 + rng() * 1.3
+    const dir = new T.Vector3(Math.cos(a), Math.sin(el), Math.sin(a)).normalize()
+    const col = i % 2 === 0 ? 0xffe45c : 0xff9429
+    const m = box(root, [0.024, 0.14, 0.024], new T.MeshBasicMaterial({color: col}), [0, 0, 0], false)
+    m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir)
+    m.layers.set(1)
+    streaks.push({m, dir, speed: 1.8 + rng() * 1.6, phase: rng()})
+  }
+  root.visible = false
+  return {
+    root,
+    update(t, active, pos = [0, 0, 0]) {
+      root.visible = active
+      if (!active) return
+      root.position.set(pos[0], pos[1], pos[2])
+      core.scale.setScalar(0.65 + 0.75 * Math.abs(Math.sin(t * 36)))
+      for (const s of streaks) {
+        const u = (t * s.speed + s.phase) % 1
+        const dist = 0.06 + u * 0.46
+        s.m.position.copy(s.dir).multiplyScalar(dist)
+        const sc = Math.max(0.05, 1.0 - u * 0.85)
+        s.m.scale.set(sc, sc * (1.2 - u * 0.5), sc)
+      }
+    },
+  }
+}
+
+/**
+ * Paint mist spray cone + droplets for progressive spray-painting animation.
+ */
+export function createPaintSprayMist(parent, color = 0x262b33, count = 8) {
+  const root = group(parent, [0, 0, 0])
+  const mat = new T.MeshBasicMaterial({color, transparent: true, opacity: 0.75})
+  const drops = []
+  const rng = seeded(33)
+  for (let i = 0; i < count; i++) {
+    const r = 0.045 + rng() * 0.04
+    const m = solid(root, new T.SphereGeometry(r, 8, 6), mat, [0, 0, 0], false)
+    m.layers.set(1)
+    drops.push({m, ox: (rng() - 0.5) * 0.16, oy: (rng() - 0.5) * 0.14, phase: i / count})
+  }
+  root.visible = false
+  return {
+    root,
+    update(t, active) {
+      root.visible = active
+      if (!active) return
+      for (const d of drops) {
+        const u = (t * 3.2 + d.phase) % 1
+        d.m.position.set(u * 0.52, d.oy * u * 1.6, d.ox * u * 1.6)
+        d.m.scale.setScalar(0.5 + u * 1.1)
+      }
+    },
+  }
+}
