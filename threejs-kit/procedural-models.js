@@ -1,165 +1,376 @@
 import * as THREE from "three";
+import { createToonMaterial, addInkOutline, CODEBRUH_INK_COLOR } from "./shaders/toon-outline.js";
 
-/**
- * Tier-2 Procedural Fallback Examples (used when no external .glb is available).
- * Demonstrates how Claude should build recognizable, stylized, grounded animals/props
- * instead of shipping abstract placeholders like TorusKnotGeometry.
- *
- * Every builder returns a THREE.Group whose origin is centered and grounded cleanly
- * after scene.js runs Box3 auto-grounding.
- */
-
-function createToonGrad() {
-  const data = new Uint8Array([
-    135, 135, 135, 255,
-    208, 208, 208, 255,
-    255, 255, 255, 255,
-  ]);
-  const tex = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
-  tex.minFilter = THREE.NearestFilter;
-  tex.magFilter = THREE.NearestFilter;
-  tex.generateMipmaps = false;
-  tex.needsUpdate = true;
-  return tex;
+function makeTorsoGeometry() {
+  const pts = [
+    [0.001, -0.58],
+    [0.16, -0.55],
+    [0.3, -0.44],
+    [0.38, -0.26],
+    [0.39, -0.06],
+    [0.35, 0.16],
+    [0.32, 0.36],
+    [0.24, 0.49],
+    [0.001, 0.54],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  const geo = new THREE.LatheGeometry(pts, 28);
+  geo.rotateX(Math.PI / 2);
+  geo.computeVertexNormals();
+  return geo;
 }
 
-const grad = createToonGrad();
+const billUpturn = (t) => 0.042 * t * t - 0.012 * t;
 
-function toonPart(geo, colorHex, inkScale = 1.055) {
-  const mesh = new THREE.Mesh(
-    geo,
-    new THREE.MeshToonMaterial({ color: colorHex, gradientMap: grad })
-  );
-  // Crisp back-face ink hull matching codebruh-toon
-  const hull = new THREE.Mesh(
-    geo,
-    new THREE.MeshBasicMaterial({ color: 0x111827, side: THREE.BackSide })
-  );
-  hull.name = "__ink_hull";
-  hull.scale.setScalar(inkScale);
-  mesh.add(hull);
-  return mesh;
+function makeBillGeometry() {
+  const s = new THREE.Shape();
+  s.moveTo(-0.155, -0.03);
+  s.bezierCurveTo(-0.15, 0.09, -0.215, 0.2, -0.195, 0.31);
+  s.bezierCurveTo(-0.175, 0.39, -0.09, 0.42, 0, 0.42);
+  s.bezierCurveTo(0.09, 0.42, 0.175, 0.39, 0.195, 0.31);
+  s.bezierCurveTo(0.215, 0.2, 0.15, 0.09, 0.155, -0.03);
+  s.quadraticCurveTo(0, -0.06, -0.155, -0.03);
+
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: 0.055,
+    bevelEnabled: true,
+    bevelThickness: 0.028,
+    bevelSize: 0.022,
+    bevelSegments: 5,
+    curveSegments: 20,
+  });
+  geo.rotateX(Math.PI / 2);
+  geo.translate(0, 0.0275, 0);
+
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const z = pos.getZ(i);
+    const t = THREE.MathUtils.clamp((z + 0.04) / 0.46, 0, 1);
+    const y = pos.getY(i) * (1 - 0.25 * t) + billUpturn(t);
+    pos.setY(i, y);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+const tailDroop = (t) => -0.18 * t * (0.4 + 0.6 * t);
+const tailTopY = (z) => {
+  const t = THREE.MathUtils.clamp(-z / 0.86, 0, 1);
+  return 0.0585 * (1.18 - 0.48 * t) + tailDroop(t);
+};
+
+function makeTailGeometry() {
+  const s = new THREE.Shape();
+  s.moveTo(-0.13, -0.02);
+  s.bezierCurveTo(-0.18, 0.18, -0.26, 0.42, -0.23, 0.65);
+  s.bezierCurveTo(-0.2, 0.78, -0.1, 0.84, 0, 0.84);
+  s.bezierCurveTo(0.1, 0.84, 0.2, 0.78, 0.23, 0.65);
+  s.bezierCurveTo(0.26, 0.42, 0.18, 0.18, 0.13, -0.02);
+  s.quadraticCurveTo(0, -0.06, -0.13, -0.02);
+
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: 0.065,
+    bevelEnabled: true,
+    bevelThickness: 0.026,
+    bevelSize: 0.022,
+    bevelSegments: 4,
+    curveSegments: 18,
+  });
+  geo.rotateX(-Math.PI / 2);
+  geo.translate(0, -0.0325, 0);
+
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const z = pos.getZ(i);
+    const t = THREE.MathUtils.clamp(-z / 0.86, 0, 1);
+    const y = pos.getY(i) * (1.18 - 0.48 * t) + tailDroop(t);
+    pos.setY(i, y);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function makeWebbedFootGeometry() {
+  const s = new THREE.Shape();
+  s.moveTo(-0.052, -0.02);
+  s.quadraticCurveTo(-0.095, 0.07, -0.125, 0.185);
+  s.quadraticCurveTo(-0.115, 0.205, -0.095, 0.19);
+  s.quadraticCurveTo(-0.062, 0.145, -0.025, 0.215);
+  s.quadraticCurveTo(0, 0.24, 0.025, 0.215);
+  s.quadraticCurveTo(0.062, 0.145, 0.095, 0.19);
+  s.quadraticCurveTo(0.115, 0.205, 0.125, 0.185);
+  s.quadraticCurveTo(0.095, 0.07, 0.052, -0.02);
+  s.quadraticCurveTo(0, -0.045, -0.052, -0.02);
+
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: 0.022,
+    bevelEnabled: true,
+    bevelThickness: 0.009,
+    bevelSize: 0.008,
+    bevelSegments: 3,
+    curveSegments: 12,
+  });
+  geo.rotateX(Math.PI / 2);
+  geo.translate(0, 0.031, 0);
+  geo.computeVertexNormals();
+  return geo;
 }
 
 export function buildProceduralPlatypus() {
   const g = new THREE.Group();
-  const fur = 0x5d4030;
-  const bellyColor = 0xa68970;
-  const billColor = 0x4b5563;
-  const footColor = 0x374151;
+  g.name = "ProceduralPlatypus";
 
-  // Streamlined body torso
-  const body = toonPart(new THREE.SphereGeometry(0.72, 24, 18), fur, 1.045);
-  body.scale.set(0.95, 0.62, 1.48);
-  body.position.set(0, 0.48, 0);
-  g.add(body);
+  const furMat = createToonMaterial({ color: 0x6b4530, bands: 3 });
+  const furDarkMat = createToonMaterial({ color: 0x543524, bands: 3 });
+  const bellyMat = createToonMaterial({ color: 0xe4c99e, bands: 3 });
+  const billMat = createToonMaterial({ color: 0x4c5666, bands: 3 });
+  const billRimMat = createToonMaterial({ color: 0x313844, bands: 2 });
+  const tailMat = createToonMaterial({ color: 0x523627, bands: 3 });
+  const tailHatchMat = createToonMaterial({ color: 0x321f17, bands: 2 });
+  const footMat = createToonMaterial({ color: 0x4b5563, bands: 3 });
+  const scleraMat = createToonMaterial({ color: 0xfbf8f2, bands: 2 });
+  const inkMat = createToonMaterial({ color: CODEBRUH_INK_COLOR, bands: 2 });
+  const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
-  // Warm lighter belly
-  const belly = new THREE.Mesh(
-    new THREE.SphereGeometry(0.62, 20, 14),
-    new THREE.MeshToonMaterial({ color: bellyColor, gradientMap: grad })
-  );
-  belly.scale.set(0.84, 0.36, 1.28);
-  belly.position.set(0, 0.28, 0.04);
+  const ink = (mesh, extrude = 0.018, hull = true, castShadow = true) =>
+    addInkOutline(mesh, { extrude, hull, color: CODEBRUH_INK_COLOR, castShadow });
+
+  // 1. Streamlined otter-like torso + warm cream-tan ventral belly patch
+  const torso = ink(new THREE.Mesh(makeTorsoGeometry(), furMat), 0.018, true, true);
+  torso.scale.set(1.08, 0.84, 1.0);
+  torso.position.set(0, 0.39, -0.02);
+  g.add(torso);
+
+  const belly = ink(new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), bellyMat), 0.01, false, false);
+  belly.scale.set(0.28, 0.16, 0.45);
+  belly.position.set(0, 0.215, 0.01);
   g.add(belly);
 
-  // Head seamlessly joined at front
-  const head = toonPart(new THREE.SphereGeometry(0.46, 22, 16), fur, 1.055);
-  head.scale.set(1.0, 0.72, 1.1);
-  head.position.set(0, 0.56, 0.92);
+  // 2. Rounded low head + signature upturned rubbery duck bill
+  const head = new THREE.Group();
+  head.position.set(0, 0.43, 0.42);
   g.add(head);
 
-  // Signature flat duck bill
-  const bill = toonPart(new THREE.CylinderGeometry(0.28, 0.36, 0.14, 20), billColor, 1.06);
-  bill.scale.set(1.05, 0.9, 1.55);
-  bill.position.set(0, 0.44, 1.55);
-  bill.rotation.x = 0.08;
-  g.add(bill);
+  const neckJoin = ink(new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), furMat), 0.014, false, true);
+  neckJoin.scale.set(1.06, 0.84, 0.95);
+  neckJoin.position.set(0, -0.02, -0.04);
+  head.add(neckJoin);
 
-  // Nostril dots
-  const dotGeo = new THREE.SphereGeometry(0.028, 10, 10);
-  const dotMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
+  const cranium = ink(new THREE.Mesh(new THREE.SphereGeometry(0.26, 24, 18), furMat), 0.018, true, true);
+  cranium.scale.set(1.12, 0.84, 1.1);
+  cranium.position.set(0, 0.03, 0.12);
+  head.add(cranium);
+
   for (const side of [-1, 1]) {
-    const n = new THREE.Mesh(dotGeo, dotMat);
-    n.position.set(side * 0.085, 0.51, 1.62);
-    g.add(n);
+    const cheek = ink(new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), furMat), 0.012, false, false);
+    cheek.scale.set(1.0, 0.78, 1.1);
+    cheek.position.set(side * 0.19, -0.03, 0.15);
+    head.add(cheek);
   }
 
-  // High-contrast cartoon eyes (white sclera + dark pupil + tiny glint) so open vs closed reads instantly on mobile!
+  const bill = new THREE.Group();
+  bill.position.set(0, -0.015, 0.31);
+  head.add(bill);
+
+  const billMesh = ink(new THREE.Mesh(makeBillGeometry(), billMat), 0.015, true, true);
+  bill.add(billMesh);
+
+  const billShield = ink(new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 12), billMat), 0.01, false, false);
+  billShield.scale.set(1.12, 0.48, 0.45);
+  billShield.position.set(0, 0.032, -0.02);
+  bill.add(billShield);
+
+  const lowerBill = ink(new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 10), billRimMat), 0.01, false, true);
+  lowerBill.scale.set(0.95, 0.22, 1.45);
+  lowerBill.position.set(0, -0.034, 0.16);
+  bill.add(lowerBill);
+
+  const rimPts = [
+    [-0.172, 0.01],
+    [-0.188, 0.14],
+    [-0.218, 0.27],
+    [-0.175, 0.375],
+    [-0.085, 0.432],
+    [0, 0.442],
+    [0.085, 0.432],
+    [0.175, 0.375],
+    [0.218, 0.27],
+    [0.188, 0.14],
+    [0.172, 0.01],
+  ].map(([x, z]) => {
+    const t = THREE.MathUtils.clamp((z + 0.04) / 0.46, 0, 1);
+    return new THREE.Vector3(x, billUpturn(t) - 0.004, z);
+  });
+  const rimCurve = new THREE.CatmullRomCurve3(rimPts);
+  const rimGroove = ink(new THREE.Mesh(new THREE.TubeGeometry(rimCurve, 32, 0.0085, 6, false), billRimMat), 0.005, false, false);
+  bill.add(rimGroove);
+
+  const nostrilGeo = new THREE.SphereGeometry(0.018, 10, 8);
+  for (const side of [-1, 1]) {
+    const nostril = ink(new THREE.Mesh(nostrilGeo, billRimMat), 0.004, false, false);
+    nostril.scale.set(0.85, 0.52, 1.35);
+    nostril.position.set(side * 0.038, 0.052, 0.22);
+    nostril.rotation.set(-0.08, side * 0.22, 0);
+    bill.add(nostril);
+  }
+
+  // 3. Crisp cartoon eyes + sleeping/blinking closedArc lid bar
   const lids = [];
-  const scleraGeo = new THREE.SphereGeometry(0.11, 14, 14);
-  const pupilGeo = new THREE.SphereGeometry(0.068, 12, 12);
-  const glintGeo = new THREE.SphereGeometry(0.022, 8, 8);
-  const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const closedLineMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
+  const scleraGeo = new THREE.SphereGeometry(0.068, 16, 12);
+  const pupilGeo = new THREE.SphereGeometry(0.042, 14, 10);
+  const glintGeo = new THREE.SphereGeometry(0.015, 10, 8);
+  const microGlintGeo = new THREE.SphereGeometry(0.007, 8, 6);
+  const lidArcGeo = new THREE.TorusGeometry(0.056, 0.012, 8, 18, Math.PI * 0.78);
 
   for (const side of [-1, 1]) {
-    const eye = new THREE.Group();
-    const sclera = addInkHull(new THREE.Mesh(scleraGeo, whiteMat), 1.12);
-    const pupil = new THREE.Mesh(pupilGeo, dotMat);
-    pupil.position.set(side * 0.025, 0.005, 0.062);
-    const glint = new THREE.Mesh(glintGeo, whiteMat);
-    glint.position.set(side * 0.042, 0.032, 0.112);
-    eye.add(sclera, pupil, glint);
-    eye.position.set(side * 0.34, 0.72, 1.11);
-    g.add(eye);
+    const eyeAnchor = new THREE.Group();
+    eyeAnchor.position.set(side * 0.165, 0.105, 0.265);
+    eyeAnchor.rotation.set(-0.08, side * 0.52, 0);
+    head.add(eyeAnchor);
 
-    // Closed-eye sleeping arc bar (scales in cleanly when blink=1)
-    const closedArc = new THREE.Mesh(
-      new THREE.TorusGeometry(0.095, 0.022, 8, 16, Math.PI),
-      closedLineMat
-    );
-    closedArc.position.set(side * 0.38, 0.71, 1.16);
-    closedArc.rotation.y = side * 0.55;
-    closedArc.rotation.z = Math.PI; // curved smile/sleeping lid
+    const eye = new THREE.Group();
+    eyeAnchor.add(eye);
+
+    const sclera = ink(new THREE.Mesh(scleraGeo, scleraMat), 0.009, true, false);
+    sclera.scale.set(1.0, 1.08, 0.62);
+    eye.add(sclera);
+
+    const pupil = ink(new THREE.Mesh(pupilGeo, inkMat), 0.004, false, false);
+    pupil.scale.set(1.0, 1.12, 0.45);
+    pupil.position.set(side * -0.006, 0.002, 0.032);
+    eye.add(pupil);
+
+    const glint = new THREE.Mesh(glintGeo, glintMat);
+    glint.position.set(side * 0.014, 0.022, 0.048);
+    eye.add(glint);
+
+    const microGlint = new THREE.Mesh(microGlintGeo, glintMat);
+    microGlint.position.set(side * -0.014, -0.015, 0.046);
+    eye.add(microGlint);
+
+    const closedArc = ink(new THREE.Mesh(lidArcGeo, inkMat), 0.004, false, false);
+    closedArc.rotation.z = -Math.PI * 0.89;
+    closedArc.position.set(0, 0.038, 0.04);
     closedArc.visible = false;
-    g.add(closedArc);
+    eyeAnchor.add(closedArc);
 
     lids.push({ eye, closedArc });
   }
 
-  // Slight helper for crisp ink hull on sclera
-  function addInkHull(m, s) {
-    const h = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ color: 0x111827, side: THREE.BackSide }));
-    h.scale.setScalar(s);
-    m.add(h);
-    return m;
+  function setBlink(amount01) {
+    const b = THREE.MathUtils.clamp(Number(amount01) || 0, 0, 1);
+    const closed = b >= 0.72;
+    const openScaleY = Math.max(0.06, 1 - b * 1.25);
+    for (const { eye, closedArc } of lids) {
+      eye.visible = !closed;
+      eye.scale.y = openScaleY;
+      closedArc.visible = closed;
+    }
   }
 
-  // Signature wide flat beaver paddle tail
-  const tail = toonPart(new THREE.SphereGeometry(0.5, 22, 14), fur, 1.055);
-  tail.scale.set(0.92, 0.22, 1.75);
-  tail.position.set(0, 0.34, -1.38);
-  tail.rotation.x = -0.05;
+  // 4. Wide flat cross-hatched beaver paddle tail pivoted at rear base
+  const tail = new THREE.Group();
+  tail.position.set(0, 0.33, -0.54);
   g.add(tail);
 
-  // 4 smooth rounded legs + splayed webbed feet resting cleanly on ground (y ~ 0)
-  const legGeo = new THREE.CapsuleGeometry(0.13, 0.16, 6, 12);
-  const webGeo = new THREE.CylinderGeometry(0.17, 0.23, 0.065, 12);
-  const footCoords = [
-    [-0.56, 0.16, 0.52, -0.35],
-    [0.56, 0.16, 0.52, 0.35],
-    [-0.54, 0.16, -0.46, -0.5],
-    [0.54, 0.16, -0.46, 0.5],
-  ];
-  for (const [fx, fy, fz, yaw] of footCoords) {
-    const leg = toonPart(legGeo, fur, 1.07);
-    leg.position.set(fx * 0.9, fy + 0.04, fz);
-    leg.rotation.z = fx < 0 ? 0.28 : -0.28;
-    g.add(leg);
+  const tailJoin = ink(new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 10), furMat), 0.012, false, true);
+  tailJoin.scale.set(1.15, 0.75, 0.9);
+  tailJoin.position.set(0, 0, 0.03);
+  tail.add(tailJoin);
 
-    const web = toonPart(webGeo, footColor, 1.07);
-    web.scale.set(1.05, 1, 1.38);
-    web.position.set(fx * 1.12, 0.035, fz + 0.14);
-    web.rotation.y = yaw;
-    g.add(web);
+  const tailPaddle = ink(new THREE.Mesh(makeTailGeometry(), tailMat), 0.018, true, true);
+  tail.add(tailPaddle);
+
+  const hatchCenters = [
+    [-0.22, 0.11, 0.07],
+    [-0.36, 0.145, 0.08],
+    [-0.5, 0.15, 0.08],
+    [-0.64, 0.115, 0.07],
+  ];
+  for (const [zc, dx, dz] of hatchCenters) {
+    for (const dir of [-1, 1]) {
+      const z0 = zc - dz;
+      const z1 = zc + dz;
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-dir * dx, tailTopY(z0) + 0.002, z0),
+        new THREE.Vector3(0, tailTopY(zc) + 0.003, zc),
+        new THREE.Vector3(dir * dx, tailTopY(z1) + 0.002, z1),
+      ]);
+      const rib = ink(new THREE.Mesh(new THREE.TubeGeometry(curve, 8, 0.0065, 5, false), tailHatchMat), 0.003, false, false);
+      tail.add(rib);
+    }
   }
 
-  // Natural diagonal 3/4 profile (head toward camera-right, beaver tail visible back-left!)
+  // 5. Four short splayed aquatic legs + 3-toed fanned webbed feet grounded at y = 0
+  const legs = [];
+  const capGeo = new THREE.SphereGeometry(0.115, 14, 10);
+  const limbGeo = new THREE.CapsuleGeometry(0.072, 0.11, 6, 12);
+  const ankleGeo = new THREE.SphereGeometry(0.056, 12, 8);
+  const webGeo = makeWebbedFootGeometry();
+  const toeRidgeGeo = new THREE.CapsuleGeometry(0.015, 0.115, 5, 8);
+  const clawGeo = new THREE.ConeGeometry(0.013, 0.032, 6);
+
+  const legSpecs = [
+    { name: "frontLeft", side: 1, front: true, x: 0.27, z: 0.26 },
+    { name: "frontRight", side: -1, front: true, x: -0.27, z: 0.26 },
+    { name: "backLeft", side: 1, front: false, x: 0.3, z: -0.26 },
+    { name: "backRight", side: -1, front: false, x: -0.3, z: -0.26 },
+  ];
+
+  for (const { name, side, front, x, z } of legSpecs) {
+    const leg = new THREE.Group();
+    leg.name = name;
+    leg.position.set(x, 0.24, z);
+    g.add(leg);
+
+    const shoulderCap = ink(new THREE.Mesh(capGeo, furMat), 0.014, false, true);
+    shoulderCap.scale.set(0.95, 0.9, 1.05);
+    shoulderCap.position.set(0, 0.01, 0);
+    leg.add(shoulderCap);
+
+    const limb = ink(new THREE.Mesh(limbGeo, furDarkMat), 0.014, true, true);
+    limb.position.set(side * 0.075, -0.1, front ? 0.025 : -0.02);
+    limb.rotation.set(front ? 0.14 : -0.12, 0, side * 0.42);
+    leg.add(limb);
+
+    const ankle = ink(new THREE.Mesh(ankleGeo, footMat), 0.008, false, false);
+    ankle.position.set(side * 0.125, -0.195, front ? 0.045 : -0.032);
+    leg.add(ankle);
+
+    const foot = new THREE.Group();
+    foot.position.set(side * 0.125, -0.24, front ? 0.05 : -0.03);
+    foot.rotation.y = side * (front ? 0.42 : 0.62);
+    leg.add(foot);
+
+    const web = ink(new THREE.Mesh(webGeo, footMat), 0.011, true, true);
+    foot.add(web);
+
+    for (const [angle, lenScale] of [
+      [-0.48, 0.94],
+      [0, 1.08],
+      [0.48, 0.94],
+    ]) {
+      const toePivot = new THREE.Group();
+      toePivot.position.set(0, 0.034, 0.02);
+      toePivot.rotation.y = angle;
+      foot.add(toePivot);
+
+      const ridge = ink(new THREE.Mesh(toeRidgeGeo, footMat), 0.005, false, false);
+      ridge.rotation.x = Math.PI / 2;
+      ridge.scale.set(1, lenScale, 0.72);
+      ridge.position.set(0, 0, 0.085 * lenScale);
+      toePivot.add(ridge);
+
+      const claw = ink(new THREE.Mesh(clawGeo, billRimMat), 0.004, false, false);
+      claw.rotation.x = Math.PI / 2 + 0.12;
+      claw.position.set(0, -0.006, 0.175 * lenScale);
+      toePivot.add(claw);
+    }
+
+    legs.push(leg);
+  }
+
+  // 6. Diagonal 3/4 showcase stance
   g.rotation.y = 0.78;
-  g.userData.lids = lids;
-  g.userData.tail = tail;
-  g.userData.head = head;
-  g.userData.bill = bill;
+  g.userData = { lids, tail, head, bill, legs, setBlink };
   return g;
 }

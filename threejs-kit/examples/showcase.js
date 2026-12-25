@@ -8,12 +8,12 @@ import {
 } from "../shaders/procedural-textures.js";
 import { buildStageArchetype } from "../stages/stage-factory.js";
 import { createHumanRig, setHumanPose } from "../rigs/human-rig.js";
-import { createAnimalRig } from "../rigs/animal-rig.js";
-import { createAlienRig } from "../rigs/alien-rig.js";
+import { createAnimalRig, setAnimalPose } from "../rigs/animal-rig.js";
+import { createAlienRig, setAlienPose } from "../rigs/alien-rig.js";
 import { createCutawayController } from "../rigs/mechanical-cutaway.js";
 import { createCurvedArrow3D, createBeamCone } from "../vfx/arrows-and-cones.js";
 import { createParticleEmitter } from "../vfx/toon-particles.js";
-import { renderBadgeElement } from "../overlays/explainer-hud.js";
+import { renderBadgeElement, renderCalloutElement } from "../overlays/explainer-hud.js";
 import { evaluateCameraRig } from "../camera-rig.js";
 
 /**
@@ -120,25 +120,14 @@ const human = createHumanRig({ variant: "adult", outfit: "flannel" });
 human.scale.setScalar(1.22);
 human.position.set(-1.35, 0, -0.35);
 human.rotation.y = 0.45;
-alignToY(human, patioTopY);
 scene1.add(human);
-
-const humanShadow = createContactShadowDecal({ radiusX: 0.56, radiusZ: 0.42, opacity: 0.34, y: patioTopY + 0.012 });
-humanShadow.position.x = human.position.x;
-humanShadow.position.z = human.position.z;
-scene1.add(humanShadow);
+human.userData.alignFeetToY(patioTopY);
 
 const tiger = createAnimalRig("tiger");
 tiger.position.set(0.9, 0, 0.3);
 tiger.rotation.y = -0.82;
-alignToY(tiger, patioTopY);
 scene1.add(tiger);
-
-const tigerShadow = createContactShadowDecal({ radiusX: 1.25, radiusZ: 0.72, opacity: 0.36, y: patioTopY + 0.012 });
-tigerShadow.position.x = tiger.position.x;
-tigerShadow.position.z = tiger.position.z;
-tigerShadow.rotation.z = -0.5;
-scene1.add(tigerShadow);
+tiger.userData.alignPawsToY(patioTopY);
 
 // =========================================================
 // BEAT 2: Workbench + RC Controller + Drone + Spinning Props + Torque Arrows
@@ -319,12 +308,8 @@ const atmCutaway = createCutawayController(atm, { xrayParts: ["atm_shell"] });
 const alien = createAlienRig({ scale: 1.08 });
 alien.position.set(1.55, 0, 0.35);
 alien.rotation.y = -0.68;
-alignToY(alien, st3.groundY);
 scene3.add(alien);
-
-const alienShadow = createContactShadowDecal({ radiusX: 0.56, radiusZ: 0.42, opacity: 0.34, y: st3.groundY + 0.012 });
-alienShadow.position.set(alien.position.x, st3.groundY + 0.012, alien.position.z);
-scene3.add(alienShadow);
+alien.userData.alignFeetToY(st3.groundY);
 
 // Soft Fresnel X-Ray scan beam extending well above top frustum, aimed at the ATM cutaway!
 const beam = createBeamCone({ topRadius: 0.52, bottomRadius: 1.85, height: 14.5, color: 0x7fd4e8, rings: 3, opacity: 0.3 });
@@ -357,14 +342,13 @@ const SCRIPT_BEATS = [
 
 function popCallout(text, ageSec) {
   if (!text) {
-    calloutEl.style.display = "none";
+    renderCalloutElement(calloutEl, {});
     return;
   }
-  const sp = Math.min(1, Math.max(0, ageSec / 0.22));
-  const sc = sp < 0.6 ? (sp / 0.6) * 1.15 : 1.15 - ((sp - 0.6) / 0.4) * 0.15;
-  calloutEl.textContent = text;
-  calloutEl.style.transform = `translateX(-50%) rotate(-3deg) scale(${sc.toFixed(3)})`;
-  calloutEl.style.display = "block";
+  const parts = String(text).split("\n");
+  const title = (parts[0] || "").trim();
+  const subtitle = parts.slice(1).join(" ").trim();
+  renderCalloutElement(calloutEl, { title, subtitle, ageSec, durationSec: 2.0 });
 }
 
 function applyCam(camState) {
@@ -383,7 +367,9 @@ window.__renderAt = function (timeSec) {
     // Beat 1: Backyard Human + Tiger (pulled back so FULL tiger + curved tail stay inside 9:16 margins!)
     const lt = timeSec;
     setHumanPose(human, "point", lt);
-    if (tiger.userData?.tail) tiger.userData.tail.rotation.z = Math.sin(lt * 3.0) * 0.14;
+    human.userData.alignFeetToY(patioTopY);
+    setAnimalPose(tiger, "idle", lt);
+    tiger.userData.alignPawsToY(patioTopY);
     const camState = evaluateCameraRig(
       {
         keyframes: [
@@ -427,7 +413,9 @@ window.__renderAt = function (timeSec) {
     atmCutaway.setXRay(Math.min(1, lt * 1.4));
     beam.userData.update(lt);
     sparks.userData.update(lt);
+    setAlienPose(alien, "wave", lt);
     alien.rotation.y = -0.68 + Math.sin(lt * 2.2) * 0.18;
+    alien.userData.alignFeetToY(st3.groundY);
     const camState = evaluateCameraRig(
       {
         keyframes: [
