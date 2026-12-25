@@ -39,10 +39,14 @@ on:
         type: string
         default: "20"
       width:
-        description: "Lebar render (default 1080)"
+        description: "Lebar render: 360 (Gate 2 draft cepat), 540 (uji), atau 1080 (Gate 3 final)"
         required: false
-        type: string
+        type: choice
         default: "1080"
+        options:
+          - "360"
+          - "540"
+          - "1080"
 
 permissions:
   contents: read
@@ -318,10 +322,11 @@ jobs:
         env:
           SLUG: ${{ needs.plan.outputs.slug }}
         run: |
-          if [ -f scripts/qa_audit.py ] && command -v ffmpeg >/dev/null 2>&1; then
+          if ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          fi
+          if [ -f scripts/qa_audit.py ]; then
             python3 scripts/qa_audit.py "_bundle/out/${SLUG}/${SLUG}.mp4" --out-dir "_bundle/out/${SLUG}" --samples 12 || true
-          else
-            echo "qa_audit skipped (system ffmpeg not present)"
           fi
 
       - name: Upload final MP4 + QA bundle

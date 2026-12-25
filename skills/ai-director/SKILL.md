@@ -24,11 +24,28 @@ Before designing a single shot, load these repo-measured files — **never guess
   - **Facial micro-acting**: blink **`6.0 f`** (`100 ms`), head-turn **`8.0 f`** (`133.3 ms`) @ `60 fps`.
 - **`threejs-kit/director/shot-library.json`** — 12 ready-to-use camera & blocking presets (`establishing_kneel_rear`, `mechanical_rear_3_4`, `worms_eye_under_prop`, `xray_cutaway_side`, `macro_45_topdown`, `side_crouch_action`, `tight_recoil_closeup`, `side_tracking_locomotion`, `front_shelf_reveal`, `reverse_climax_over_prop`, `warning_wide_pullback`, `vertical_gauge_insert`).
 
-## 2. Two-Stage Directing Rule (Save Time & Catch Bugs Early!)
-**NEVER jump straight into coding or rendering 20 full shards.** Always run:
+## 2. Five Mandatory Working Rules (Never Skip!)
 
-### Stage A — Separate Directing from Coding (`shot_sheet.json`)
-After running `scripts/transcribe_whisper.py` (which outputs `transcript.json`, `audio_envelope.json`, and **`emphasis.json`** with dramatic pauses + RMS vocal peaks pre-shifted `-100 ms`), write a structured **Shot Sheet** first:
+### Rule 1 — Build & Verify 1 Beat at a Time (5–8 s), Never 100 s Blindly
+- Never write an entire 100 s multi-beat scene and jump straight to a 20-worker 1080p render.
+- After running `scripts/transcribe_whisper.py` (which outputs `transcript.json`, `audio_envelope.json`, and **`emphasis.json`**), write `shot_sheet.json` first, then build & visually verify **each beat (5–8 s)** one by one until its framing, prop motion, and trigger match the reference style.
+
+### Rule 2 — Mandatory 3-Gate Verification Pipeline
+1. **Gate 1 — `preview-stills.yml` (~1 min)**: Render 16 key beat frames (`preview_sheet.jpg`) + `selfcheck.txt` (`problems: [], still: [], cueMisses: []`). Fix any clipping, detached caps, or label edge issues first.
+2. **Gate 2 — Fast Moving Draft (`render-bundle.yml` with `width=360`)**: Render a lightweight `360×640` moving draft + **`qa_audit.py` `motion_strip.png` (`0.25 s`)**. Inspect **motion, hooks, impact triggers, easing, and pacing** (stills alone hide dead timing!).
+3. **Gate 3 — Final Master (`render-bundle.yml` with `width=1080`, 20 workers)**: Allowed ONLY after Gates 1 and 2 pass cleanly.
+
+### Rule 3 — Frame-to-Frame `REF | REMAKE` Vision Critique
+- Never judge 3D coordinates from code alone. Pull 1–2 reference frames matching the current beat (`refs-v1` / `compare_sheet.py`) and compare side-by-side (**`REF | REMAKE`**) using vision: check camera distance (close-up vs wide), horizon height, stroke weight, and hero blocking, then revise coordinates from what the image actually shows.
+
+### Rule 4 — `.glb` CC0 + Code Mechanism Split
+- **Use `.glb` CC0 assets** (`scripts/fetch_assets.py` or `why-it-works/shorts/<slug>/assets/*.glb` + `GLTFLoader`) for complex animals, vehicles, and organic props, then restyle them to cel-shaded ink.
+- **Use procedural Three.js code** for moving mechanical joints (hinges, wheels, coils, X-ray cutaways, arrows, and `ExtrudeGeometry` half-shells).
+
+### Rule 5 — Trigger & Timing Law (`MOTION.md` + `CRAFT.md`)
+- **`0.0–1.5 s` Immediate Hook**: Something must drop, strike, or snap immediately in the first second — never a static idle opener.
+- **Close-Up Priority**: ~`88%` of shots should frame the active mechanism/face tightly (avoid endless distant wide shots).
+- **Burst + Hold Rhythm**: `0.25 s` snappy spring action burst → `0.60 s` readable pose hold, paired with `impactShake()`, `impactBurst` rays, `look: 'wide'` shock expressions, and **`-100 ms` visual lead** ahead of `emphasis.json` voice peaks.
 
 ```json
 {
@@ -39,10 +56,10 @@ After running `scripts/transcribe_whisper.py` (which outputs `transcript.json`, 
       "id": "beat_01",
       "t0": 0.0,
       "t1": 6.4,
-      "goal": "Establish problem immediately with visual humor",
+      "goal": "Establish problem immediately with 0.0s kinetic hook + impact bounce",
       "preset": "establishing_kneel_rear",
       "human_visible": true,
-      "action_burst": "spray -> throw -> recoil",
+      "action_burst": "0.0s drop -> windup -> throw -> impactShake + starburst",
       "callout": "THE LID",
       "sub": "CUT LENGTHWISE",
       "label_at": 2.4,
@@ -52,27 +69,6 @@ After running `scripts/transcribe_whisper.py` (which outputs `transcript.json`, 
   ]
 }
 ```
-
-### Stage A Check — Storyboard & Auto-Framing Gate
-Before a full render, run the fast pre-render checker:
-```bash
-python scripts/check_framing_occlusion.py \
-  --kit-dir threejs-kit \
-  --entry projects/my-video.html \
-  --times 1,9,18,27,36,45,54,63,72,85,98 \
-  --transcript output/transcript.json \
-  --out-dir output/storyboard_qa
-```
-Inspect `output/storyboard_qa/storyboard_sheet.png` + `framing_report.json`:
-- Zero console/WebGL errors
-- Zero `TOO_DARK` / `BLOWN_OUT` / `FLAT_OR_EMPTY`
-- Zero `CALLOUT_CAPTION_OVERLAP` / `EDGE_CLIP` / `HEAD_OCCLUDED`
-- **Every consecutive beat changes camera axis & elevation** (never park a mascot on one side!)
-
-### Stage B — Full Render + Dual Visual QA
-Only after Stage A passes, dispatch the full render (e.g. `mp3-to-video.yml`), then inspect **BOTH**:
-- `qa_grid.png` (8 keyframe overview)
-- `motion_strip.png` (**`0.25 s` dense strip** — mandatory to verify fluid `on 1s` motion, zero flicker, zero stuck poses!)
 
 ## 3. Strict 5-Aspect Critique Rubric (Use for ANY Vision AI)
 When critiquing `storyboard_sheet.png`, `qa_grid.png`, or `motion_strip.png`, score each aspect **1–10** and give **AT MOST 3 concrete, actionable code fixes**:
