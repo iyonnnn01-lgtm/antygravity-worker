@@ -199,10 +199,13 @@ export function build(world, story) {
   const bottomShell = createHalfBarrelMesh(R, LEN, drumMat, false, 0.032)
   body.add(bottomShell)
 
-  // Cut rim bars (crisp visual edge where drum was split lengthwise)
+  // Cut rim bars + glowing cut line (lights up progressively as grinder slices the seam!)
   for (const rz of [-R, R]) {
     box(body, [LEN + 0.02, 0.035, 0.035], 0xcfd7e0, [0, 0, rz], 0x1d2030)
   }
+  const cutGlow = box(body, [LEN, 0.045, 0.045], new T.MeshBasicMaterial({color: 0xff6b26}), [0, 0.01, R + 0.01], false)
+  cutGlow.layers.set(1)
+  cutGlow.visible = false
 
   // Hinged top lid (pivots EXACTLY around rear seam z = -R!)
   const lidPivot = group(body, [0, 0, -R])
@@ -385,8 +388,22 @@ export function build(world, story) {
   const torch = group(hero.hand('R'), [0, 0.12, 0])
   rod(torch, [0, -0.05, 0], [0, 0.14, 0], 0.025, 0x3f4754)
   rod(torch, [0, 0.14, 0], [0.1, 0.2, 0], 0.018, 0xd8a845)
-  const sparkBall = solid(torch, new T.IcosahedronGeometry(0.11, 0), new T.MeshBasicMaterial({color: 0xffe45c}), [0.13, 0.22, 0], false)
-  sparkBall.layers.set(1)
+
+  // Spray paint can + mist (for tPaint progressive painting!)
+  const sprayCan = group(hero.hand('R'), [0, 0.1, 0])
+  solid(sprayCan, new T.CylinderGeometry(0.045, 0.045, 0.18, 12), 0x262b33, [0, 0, 0], false)
+  solid(sprayCan, new T.CylinderGeometry(0.022, 0.035, 0.04, 10), 0xf4f2ee, [0, 0.1, 0], false)
+  const sprayMist = createPaintSprayMist(sprayCan, 0x232730, 8)
+  sprayMist.root.position.set(0.04, 0.1, 0)
+
+  // Angle grinder / saw (for tCut progressive slicing!)
+  const grinder = group(hero.hand('R'), [0, 0.1, 0])
+  box(grinder, [0.16, 0.075, 0.075], 0xd94832, [0, 0, 0])
+  const sawDisc = solid(grinder, new T.CylinderGeometry(0.11, 0.11, 0.016, 18), 0xcfd7e0, [0.12, 0, 0], false)
+  sawDisc.rotation.x = Math.PI / 2
+
+  // Multi-particle world-space spark shower for cutting & welding!
+  const sparks = createSparkShower(world, 12)
 
   const drill = group(hero.hand('R'), [0, 0.08, 0])
   box(drill, [0.14, 0.18, 0.09], 0x2c6db5, [0.02, 0.04, 0])
@@ -468,12 +485,16 @@ export function build(world, story) {
       hero.root.visible = !shocked; heroShock.root.visible = shocked
       heroShadow.visible = true
       buddy1.root.visible = false; buddy2.root.visible = false
-      torch.visible = false; sparkBall.visible = false; drill.visible = false
+      torch.visible = false; sprayCan.visible = false; grinder.visible = false; drill.visible = false
+      sprayMist.update(t, false); sparks.update(t, false); cutGlow.visible = false
       plate.visible = false; heroSteak.sg.visible = false
       grassFire.visible = false; impactBurst.visible = false
       drumMat.transparent = false; drumMat.opacity = 1; lidMat.transparent = false; lidMat.opacity = 1
-      drumMat.color.setHex(t < tPaint ? 0x7b8896 : 0x363d48)
-      lidMat.color.setHex(t < tPaint ? 0x7b8896 : 0x363d48)
+      // Progressive spray-paint sweep color transition (never a 1-frame snap!)
+      const paintMix = ease(t, tPaint - 0.1, tPaint + 1.5)
+      const paintCol = new T.Color(0x7b8896).lerp(new T.Color(0x363d48), paintMix)
+      drumMat.color.copy(paintCol)
+      lidMat.color.copy(paintCol)
 
       // Progressive drum assembly + 0.0s hook drop + MOTION.md 0.25s spring bursts & squash-stretch!
       const legLift = t >= tWeld1 ? spring(t, tWeld1, 0.55) : 0
@@ -522,16 +543,12 @@ export function build(world, story) {
       shelfPlate.position.y = 0.035 + (t >= tShelf - 0.1 ? (1 - spring(t, tShelf - 0.1, 0.35)) * 0.55 : 0)
       therm.visible = t >= tDrill + 0.4
       therm.scale.setScalar(t >= tDrill + 0.4 ? Math.max(0.01, spring(t, tDrill + 0.4, 0.38)) : 0.01)
-      grateSteaks.forEach((s) => (s.visible = t >= tGrate))
-      wheels.visible = t >= tAxle
-      shelf.visible = t >= tBoard
-      shelfPlate.visible = t >= tShelf - 0.1
-      therm.visible = t >= tDrill + 0.4
       scorchMat.opacity = t >= tBurn ? ease(t, tBurn, tBurn + 0.5) * 0.9 : 0
 
-      // Springy lid angle timeline (with cut vibration & bounce settle!)
+      // Springy lid angle timeline: stays CLOSED while grinder cuts seam, then springs open!
+      const tLidOpen = tCut + 1.25
       let lidAng = 0
-      if (t >= tCut && t < tLift) lidAng = -spring(t, tCut, 0.55) * 1.45
+      if (t >= tLidOpen && t < tLift) lidAng = -spring(t, tLidOpen, 0.55) * 1.45
       else if (t >= tLift && t < tDrop) lidAng = -1.45 + Math.sin(t * 5) * 0.07
       else if (t >= tDrop && t < tHinge - 0.3) lidAng = mix(-1.45, -2.25, spring(t, tDrop, 0.42))
       else if (t >= tHinge - 0.3 && t < tGlow) lidAng = -1.52
@@ -588,22 +605,46 @@ export function build(world, story) {
       let cam = [2.6, 2.2, 5.2, 0, 0.9, 0], fov = 38, focus = [0, 0.9, 0], span = 3.5
 
       if (t < tLift) {
-        // BEAT 1 HOOK: 0.0s drum drops & squashes, hero winds up & hurls steak -> punch-in impact flash!
-        const windup = ease(t, 0.4, tBounce - 0.55)
+        // BEAT 1 HOOK: 0.0s drum drops -> ACTIVE spray painting sweep -> throw steak -> ACTIVE grinder cutting seam with sparks!
+        const isPainting = t >= tPaint - 0.15 && t < tPaint + 1.55
+        const isCutting = t >= tCut - 0.1 && t < tCut + 1.25
+        sprayCan.visible = isPainting
+        sprayMist.update(t, isPainting)
+        grinder.visible = isCutting
+        if (isCutting) sawDisc.rotation.y = t * 42
+
+        const paintSweep = ramp(t, tPaint - 0.1, tPaint + 1.45)
+        const cutSweep = ramp(t, tCut, tCut + 1.15)
+        const cutX = mix(-LEN / 2 + 0.05, LEN / 2 - 0.05, cutSweep)
+        if (isCutting) {
+          cutGlow.visible = true
+          cutGlow.scale.set(Math.max(0.02, cutSweep), 1, 1)
+          cutGlow.position.set(mix(-LEN / 2, 0, cutSweep), 0.01, R + 0.01)
+          sparks.update(t, true, [cutX, R + 0.03, R + 0.06])
+        }
+
+        const windup = ease(t, tBounce - 1.1, tBounce - 0.55)
         const throwSwing = ease(t, tBounce - 0.55, tBounce - 0.2)
+        const heroX = isCutting ? mix(-0.85, 0.25, cutSweep) : -1.18
+        const heroZ = isCutting ? 0.88 : 0.55
         activeHero.set({
-          pelvis: [-1.18, 0.95, 0.55], yaw: -0.28, lean: mix(-0.12 * windup, 0.26, throwSwing),
+          pelvis: [heroX, 0.95, heroZ], yaw: isCutting ? -1.15 : -0.28,
+          lean: isCutting ? 0.28 : mix(-0.12 * windup, 0.26, throwSwing),
           head: [0, 0.12, 0],
           hands: {
-            R: t < tBounce - 0.35
+            R: isPainting
+              ? [mix(-0.75, 0.45, paintSweep), 0.85 + Math.sin(t * 14) * 0.12, 0.65]
+              : isCutting
+              ? [cutX, R + 0.06, R + 0.08]
+              : t < tBounce - 0.35
               ? [-1.45 * windup - 0.65 * (1 - windup), 1.45, 0.72]
               : t < tBounce
               ? [-0.45, 1.38, 0.32]
               : [-0.68, 1.44, 0.55],
-            L: [-1.05, 0.92, 0.78],
+            L: [heroX + 0.15, 0.92, heroZ + 0.22],
           },
         })
-        heroShadow.position.set(-1.18, 0, 0.55)
+        heroShadow.position.set(heroX, 0, heroZ)
         if (t >= tBounce - 0.65 && t < tCut) {
           heroSteak.sg.visible = true
           const p = keys(t, [[tBounce - 0.65, -0.58, 1.38, 0.3], [tBounce, 0, R * 2 + 0.08, 0.05], [tBounce + 0.45, 0.45, 1.72, 0.95], [tCut, 0.8, 0.08, 1.65]])
@@ -619,8 +660,9 @@ export function build(world, story) {
         cam = keys(t, [
           [0, 2.7, 2.75, 7.6, -0.25, 0.85, 0.15],
           [0.42, 2.05, 2.25, 6.2, -0.25, 0.85, 0.1],
+          [tPaint, 1.65, 2.05, 5.1, -0.15, 0.72, 0.25],
           [tBounce - 0.1, 1.75, 2.15, 5.4, -0.15, 0.94, 0.05],
-          [tBounce + 0.2, 2.05, 2.3, 5.9, -0.15, 0.94, 0.05],
+          [tCut, 1.25, 1.75, 4.1, 0.0, 0.65, 0.35],
           [tLid, 2.35, 2.55, 6.1, -0.1, 0.98, 0.0],
         ])
         fov = 40
@@ -636,14 +678,15 @@ export function build(world, story) {
         ])
         focus = [0, 0.78, -0.38]; span = 3.2
       } else if (t < tGlow) {
-        // BEAT 3: Grass burns (shocked!) -> hero crouches & welds 4 legs with bright spark pulse!
-        torch.visible = t >= tWeld1 - 0.1
-        sparkBall.visible = t >= tWeld1 && t < tLegs + 0.2
-        if (sparkBall.visible) sparkBall.scale.setScalar(0.75 + 0.65 * Math.abs(Math.sin(t * 28)))
+        // BEAT 3: Grass burns (shocked!) -> hero crouches & welds 4 legs with bright multi-spark shower!
+        const welding1 = t >= tWeld1 - 0.1 && t < tLegs + 0.25
+        torch.visible = welding1
+        const weldP = [0.66, 0.62 + Math.sin(t * 14) * 0.08, 0.34]
+        sparks.update(t, welding1, weldP)
         const crouch = t >= tWeld1 ? ease(t, tWeld1 - 0.15, tWeld1 + 0.15) : 0
         activeHero.set({
           pelvis: [1.35, mix(0.95, 0.68, crouch), 0.75], yaw: -2.4, lean: mix(0.05, 0.42, crouch),
-          hands: {R: t >= tWeld1 ? [0.74, 0.55 + Math.sin(t * 11) * 0.08, 0.36] : [1.05, 1.65 + Math.sin(t * 18) * 0.16, 0.6], L: t >= tWeld1 ? [0.95, 0.72, 0.62] : [1.45, 1.62 + Math.cos(t * 18) * 0.16, 0.8]},
+          hands: {R: t >= tWeld1 ? weldP : [1.05, 1.65 + Math.sin(t * 18) * 0.16, 0.6], L: t >= tWeld1 ? [0.95, 0.72, 0.62] : [1.45, 1.62 + Math.cos(t * 18) * 0.16, 0.8]},
         })
         heroShadow.position.set(1.35, 0, 0.75)
         cam = keys(t, [
