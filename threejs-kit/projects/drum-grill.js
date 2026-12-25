@@ -273,14 +273,15 @@ function levelHandPlate(yawOffset = 0) {
   handPlate.position.copy(_plateOff);
 }
 
-function getLidHandleWorldPosition(targetVec = new THREE.Vector3()) {
+function getLidHandleWorldPosition(targetVec = new THREE.Vector3(), localX = 0) {
   grillRoot.updateMatrixWorld(true);
-  targetVec.set(0, 0.14, 0.16); // hBar center in handleGroup local space
+  targetVec.set(localX, 0.14, 0.16); // hBar spans localX [-0.45, +0.45] in handleGroup space
   return handleGroup.localToWorld(targetVec);
 }
 
 function getElbowPoleWorld(side, out = _ikPole, ly = 0.88, lz = -0.28) {
-  const lx = side === "right" ? -0.52 : 0.52;
+  // rightShoulder is at +x in human local space; keep elbow pole outward on the same side!
+  const lx = side === "right" ? 0.52 : -0.52;
   return human.localToWorld(out.set(lx, ly, lz));
 }
 
@@ -827,7 +828,7 @@ window.__renderAt = function (timeSec) {
   shelfPlate.visible = t >= T_SHELF + 4.4;
   thermProbe.visible = t >= T_THERM + 6.8;
   coalsGroup.visible = t >= T_LEGS;
-  scorch.visible = t >= T_LEGS + 0.8;
+  scorch.visible = t >= T_LEGS + 0.8 && beat.id !== "warn";
 
   const legLift = t >= T_LEGS + 2.2 ? easeOutBack(clamp01((t - (T_LEGS + 2.2)) / 0.9)) : 0;
   drumBody.position.y = DRUM_R + legLift * legHeight;
@@ -882,9 +883,9 @@ window.__renderAt = function (timeSec) {
         }
       }
       camKeyframes = [
-        { t: 0.0, pos: [0.42, GY + 2.25, 7.85], lookAt: [0.24, GY + 0.95, 0.05], fov: 40, ease: "linear" },
-        { t: 0.55, pos: [0.85, GY + 2.15, 7.65], lookAt: [0.26, GY + 1.02, 0.05], fov: 40, ease: "in-out-quint" },
-        { t: 1.0, pos: [0.45, GY + 2.28, 8.0], lookAt: [0.24, GY + 1.12, 0.0], fov: 40, ease: "in-out-quint" },
+        { t: 0.0, pos: [0.22, GY + 2.45, 9.65], lookAt: [0.16, GY + 0.98, 0.05], fov: 40, ease: "linear" },
+        { t: 0.55, pos: [0.58, GY + 2.38, 9.55], lookAt: [0.18, GY + 1.05, 0.05], fov: 40, ease: "in-out-quint" },
+        { t: 1.0, pos: [0.25, GY + 2.48, 9.75], lookAt: [0.16, GY + 1.12, 0.0], fov: 40, ease: "in-out-quint" },
       ];
       break;
     }
@@ -904,9 +905,9 @@ window.__renderAt = function (timeSec) {
         lidAngle = lerp(-2.2, -1.55, easeOutBack(clamp01((bt - 4.5) / 0.8)));
       }
       camKeyframes = [
-        { t: 0.0, pos: [2.85, GY + 2.05, -3.95], lookAt: [0.65, GY + 0.72, -0.55], fov: 41, ease: "linear" },
-        { t: 0.55, pos: [2.05, GY + 1.82, -3.35], lookAt: [0.65, GY + 0.72, -0.55], fov: 40, ease: "in-out-quint" },
-        { t: 1.0, pos: [2.65, GY + 2.05, -3.75], lookAt: [0.65, GY + 0.85, -0.45], fov: 40, ease: "in-out-quint" },
+        { t: 0.0, pos: [3.25, GY + 2.35, -4.52], lookAt: [0.65, GY + 0.72, -0.55], fov: 56, ease: "linear" },
+        { t: 0.55, pos: [2.75, GY + 2.25, -4.42], lookAt: [0.65, GY + 0.65, -0.65], fov: 58, ease: "in-out-quint" },
+        { t: 1.0, pos: [3.15, GY + 2.35, -4.50], lookAt: [0.65, GY + 0.82, -0.45], fov: 56, ease: "in-out-quint" },
       ];
       break;
     }
@@ -938,9 +939,9 @@ window.__renderAt = function (timeSec) {
         sparks.userData.update(bt);
       }
       camKeyframes = [
-        { t: 0.0, pos: [-0.35, GY + 1.95, 7.65], lookAt: [0.10, GY + 0.95, 0.05], fov: 40, ease: "linear" },
-        { t: 0.5, pos: [-0.75, GY + 1.65, 7.25], lookAt: [0.15, GY + 0.88, 0.08], fov: 40, ease: "in-out-quint" },
-        { t: 1.0, pos: [0.45, GY + 2.05, 7.55], lookAt: [0.15, GY + 1.08, 0.05], fov: 40, ease: "in-out-quint" },
+        { t: 0.0, pos: [-0.32, GY + 2.35, 9.95], lookAt: [0.16, GY + 1.15, 0.05], fov: 40, ease: "linear" },
+        { t: 0.5, pos: [-0.62, GY + 2.12, 9.85], lookAt: [0.18, GY + 1.18, 0.08], fov: 40, ease: "in-out-quint" },
+        { t: 1.0, pos: [0.38, GY + 2.42, 10.10], lookAt: [0.18, GY + 1.32, 0.05], fov: 40, ease: "in-out-quint" },
       ];
       break;
     }
@@ -960,8 +961,8 @@ window.__renderAt = function (timeSec) {
       lidPivot.rotation.x = lidAngle;
       grillRoot.updateMatrixWorld(true);
 
-      // Keep human front-3/4 on LEFT side of drum facing handle AND camera!
-      placeHuman(-0.88, 0.56, 0.72, "reach_burn", t, {
+      // Clear front of drum (z = 1.06 vs drum front 0.64) so right arm reaches wooden bar left grip (-0.36) within 0.636m < 0.67m!
+      placeHuman(-0.18, 1.06, 0.45, "reach_burn", t, {
         progress: bt < 1.55 ? easeOutCubic(clamp01(bt / 1.35)) * 0.30 : 0.32 + clamp01((bt - 1.55) / 3.0) * 0.68,
         expr: bt < 1.15 ? "worried" : bt < 4.8 ? "pain" : "happy",
         rightHand: bt < 1.55 ? "open" : bt < 4.8 ? "painFlinch" : "grip",
@@ -969,23 +970,23 @@ window.__renderAt = function (timeSec) {
       });
       if (bt < 1.55) {
         const reachP = easeSmooth(clamp01((bt - 0.12) / 1.28));
-        human.localToWorld(_reachFrom.set(-0.22, 1.08, 0.44));
-        getLidHandleWorldPosition(_ikTarget);
+        human.localToWorld(_reachFrom.set(0.26, 1.08, 0.42));
+        getLidHandleWorldPosition(_ikTarget, -0.36);
         _ikTarget.lerpVectors(_reachFrom, _ikTarget, reachP);
         solveArmIK(human, "right", _ikTarget, getElbowPoleWorld("right", _ikPole, 0.88, -0.28));
       } else if (bt < 4.8) {
         // Real 3-beat reach_burn snap-recoil & wrist shake driven by setHumanPose progress 0.32..1.0
-        renderBadgeElement(badgeEl, "alert", { xPercent: 52, yPercent: 32, ageSec: bt - 1.55 });
+        renderBadgeElement(badgeEl, "alert", { xPercent: 54, yPercent: 32, ageSec: bt - 1.55 });
       } else {
         // Cooled handle — smooth hold_lid lifting lid with right-arm IK tracking handle!
-        placeHuman(-0.88, 0.56, 0.72, "hold_lid", t, { expr: "happy", rightHand: "grip", tool: "none" });
-        getLidHandleWorldPosition(_ikTarget);
+        placeHuman(-0.18, 1.06, 0.45, "hold_lid", t, { expr: "happy", rightHand: "grip", tool: "none" });
+        getLidHandleWorldPosition(_ikTarget, -0.36);
         solveArmIK(human, "right", _ikTarget, getElbowPoleWorld("right", _ikPole, 0.88, -0.28));
       }
       camKeyframes = [
-        { t: 0.0, pos: [-1.45, GY + 2.15, 7.55], lookAt: [0.08, GY + 1.25, 0.18], fov: 40, ease: "linear" },
-        { t: 0.55, pos: [-1.10, GY + 2.05, 7.45], lookAt: [0.08, GY + 1.28, 0.20], fov: 40, ease: "in-out-quint" },
-        { t: 1.0, pos: [-0.92, GY + 2.12, 7.58], lookAt: [0.10, GY + 1.32, 0.16], fov: 40, ease: "in-out-quint" },
+        { t: 0.0, pos: [-0.85, GY + 2.18, 8.55], lookAt: [0.48, GY + 1.25, 0.15], fov: 40, ease: "linear" },
+        { t: 0.55, pos: [-0.55, GY + 2.1, 8.35], lookAt: [0.48, GY + 1.28, 0.18], fov: 40, ease: "in-out-quint" },
+        { t: 1.0, pos: [-0.35, GY + 2.16, 8.55], lookAt: [0.48, GY + 1.32, 0.14], fov: 40, ease: "in-out-quint" },
       ];
       break;
     }
@@ -1006,9 +1007,9 @@ window.__renderAt = function (timeSec) {
         darkSmokePlume.userData.update(t, 0.8);
       }
       camKeyframes = [
-        { t: 0.0, pos: [1.65, GY + 0.48, 4.95], lookAt: [0.65, GY + 1.15, 0.0], fov: 40, ease: "linear" },
-        { t: 0.55, pos: [1.22, GY + 0.44, 4.35], lookAt: [0.65, GY + 1.05, 0.0], fov: 40, ease: "in-out-quint" },
-        { t: 1.0, pos: [1.85, GY + 0.56, 4.85], lookAt: [0.65, GY + 1.15, 0.0], fov: 40, ease: "in-out-quint" },
+        { t: 0.0, pos: [1.95, GY + 0.65, 6.95], lookAt: [0.65, GY + 1.48, 0.0], fov: 42, ease: "linear" },
+        { t: 0.55, pos: [1.55, GY + 0.58, 6.65], lookAt: [0.65, GY + 1.45, 0.0], fov: 42, ease: "in-out-quint" },
+        { t: 1.0, pos: [2.05, GY + 0.72, 6.95], lookAt: [0.65, GY + 1.50, 0.0], fov: 42, ease: "in-out-quint" },
       ];
       break;
     }
@@ -1034,9 +1035,9 @@ window.__renderAt = function (timeSec) {
         airOutArrow.userData.update(t, 1.9);
       }
       camKeyframes = [
-        { t: 0.0, pos: [3.2, GY + 2.35, 5.25], lookAt: [0.65, GY + 1.65, 0.0], fov: 40, ease: "linear" },
-        { t: 0.55, pos: [3.8, GY + 2.55, 4.65], lookAt: [0.65, GY + 1.75, 0.0], fov: 40, ease: "in-out-quint" },
-        { t: 1.0, pos: [2.8, GY + 2.65, 5.15], lookAt: [0.65, GY + 1.78, 0.0], fov: 40, ease: "in-out-quint" },
+        { t: 0.0, pos: [2.65, GY + 2.55, 10.25], lookAt: [1.12, GY + 1.62, 0.0], fov: 40, ease: "linear" },
+        { t: 0.55, pos: [3.05, GY + 2.70, 10.15], lookAt: [1.18, GY + 1.68, 0.0], fov: 40, ease: "in-out-quint" },
+        { t: 1.0, pos: [2.35, GY + 2.70, 10.40], lookAt: [1.18, GY + 1.72, 0.0], fov: 40, ease: "in-out-quint" },
       ];
       break;
     }
@@ -1070,9 +1071,9 @@ window.__renderAt = function (timeSec) {
         tongs.userData.setOpen(0.22 + 0.28 * (0.5 + 0.5 * Math.sin(t * 7.2)));
       }
       camKeyframes = [
-        { t: 0.0, pos: [1.45, GY + 4.35, 5.15], lookAt: [0.65, GY + 1.85, 0.0], fov: 40, ease: "linear" },
-        { t: 0.36, pos: [0.15, GY + 2.85, 7.55], lookAt: [0.15, GY + 1.55, 0.05], fov: 40, ease: "in-out-quint" },
-        { t: 1.0, pos: [0.45, GY + 2.95, 7.65], lookAt: [0.15, GY + 1.62, 0.05], fov: 40, ease: "in-out-quint" },
+        { t: 0.0, pos: [1.35, GY + 4.45, 7.15], lookAt: [0.65, GY + 1.85, 0.0], fov: 40, ease: "linear" },
+        { t: 0.36, pos: [0.35, GY + 2.95, 9.45], lookAt: [0.32, GY + 1.55, 0.05], fov: 40, ease: "in-out-quint" },
+        { t: 1.0, pos: [0.62, GY + 3.05, 9.55], lookAt: [0.32, GY + 1.62, 0.05], fov: 40, ease: "in-out-quint" },
       ];
       break;
     }
@@ -1094,8 +1095,8 @@ window.__renderAt = function (timeSec) {
         grillRoot.position.x = 0.65 + Math.sin(bt * 18) * 0.045;
         renderBadgeElement(badgeEl, "counter", { label: "×3", xPercent: 72, yPercent: 28, ageSec: bt });
         camKeyframes = [
-          { t: 0.0, pos: [0.25, GY + 2.25, 9.6], lookAt: [-0.20, GY + 1.25, 0], fov: 40, ease: "linear" },
-          { t: 1.0, pos: [0.45, GY + 2.15, 9.3], lookAt: [0.05, GY + 1.22, 0], fov: 40, ease: "smooth" },
+          { t: 0.0, pos: [-0.55, GY + 2.85, 13.8], lookAt: [-0.68, GY + 1.32, 0], fov: 44, ease: "linear" },
+          { t: 1.0, pos: [-0.25, GY + 2.75, 13.5], lookAt: [-0.55, GY + 1.28, 0], fov: 44, ease: "smooth" },
         ];
       } else {
         const wu = clamp01((bt - 4.4) / 5.2);
@@ -1105,8 +1106,8 @@ window.__renderAt = function (timeSec) {
         for (const wp of wheelSpinners) wp.rotation.z = -shift * 3.8;
         placeHuman(-0.85 + shift, 0.28, 1.32, bt < 7.8 ? "push_heavy" : "point", t, { expr: "happy", tool: "none" });
         camKeyframes = [
-          { t: 0.0, pos: [0.65 + shift * 0.82, GY + 2.15, 8.4], lookAt: [0.35 + shift * 0.82, GY + 1.2, 0], fov: 40, ease: "linear" },
-          { t: 1.0, pos: [0.95 + shift * 0.82, GY + 2.22, 8.3], lookAt: [0.45 + shift * 0.82, GY + 1.25, 0], fov: 40, ease: "linear" },
+          { t: 0.0, pos: [0.42 + shift * 0.92, GY + 2.52, 11.1], lookAt: [0.22 + shift * 0.92, GY + 1.32, 0], fov: 40, ease: "linear" },
+          { t: 1.0, pos: [0.72 + shift * 0.92, GY + 2.58, 11.0], lookAt: [0.26 + shift * 0.92, GY + 1.36, 0], fov: 40, ease: "linear" },
         ];
       }
       break;
@@ -1138,9 +1139,9 @@ window.__renderAt = function (timeSec) {
         });
       }
       camKeyframes = [
-        { t: 0.0, pos: [-0.65, GY + 2.15, 7.85], lookAt: [0.24, GY + 1.35, 0.18], fov: 40, ease: "linear" },
-        { t: 0.55, pos: [-0.25, GY + 2.08, 7.7], lookAt: [0.24, GY + 1.38, 0.20], fov: 40, ease: "in-out-quint" },
-        { t: 1.0, pos: [0.35, GY + 2.12, 7.8], lookAt: [0.24, GY + 1.38, 0.15], fov: 40, ease: "in-out-quint" },
+        { t: 0.0, pos: [-0.55, GY + 2.52, 10.75], lookAt: [0.34, GY + 1.48, 0.18], fov: 40, ease: "linear" },
+        { t: 0.55, pos: [-0.15, GY + 2.45, 10.65], lookAt: [0.34, GY + 1.50, 0.20], fov: 40, ease: "in-out-quint" },
+        { t: 1.0, pos: [0.35, GY + 2.50, 10.75], lookAt: [0.34, GY + 1.50, 0.15], fov: 40, ease: "in-out-quint" },
       ];
       break;
     }
@@ -1183,9 +1184,9 @@ window.__renderAt = function (timeSec) {
         });
       }
       camKeyframes = [
-        { t: 0.0, pos: [1.05, GY + 2.35, 8.25], lookAt: [0.95, GY + 1.45, 0.10], fov: 40, ease: "linear" },
-        { t: 0.6, pos: [1.35, GY + 2.25, 7.65], lookAt: [0.90, GY + 1.48, 0.10], fov: 40, ease: "in-out-quint" },
-        { t: 1.0, pos: [0.95, GY + 2.35, 8.3], lookAt: [0.95, GY + 1.50, 0.10], fov: 40, ease: "in-out-quint" },
+        { t: 0.0, pos: [1.18, GY + 2.65, 11.25], lookAt: [1.08, GY + 1.48, 0.10], fov: 40, ease: "linear" },
+        { t: 0.6, pos: [1.55, GY + 2.58, 11.15], lookAt: [1.10, GY + 1.52, 0.10], fov: 40, ease: "in-out-quint" },
+        { t: 1.0, pos: [1.15, GY + 2.65, 11.45], lookAt: [1.12, GY + 1.55, 0.10], fov: 40, ease: "in-out-quint" },
       ];
       break;
     }
@@ -1205,8 +1206,8 @@ window.__renderAt = function (timeSec) {
       });
       renderBadgeElement(badgeEl, "red_x", { xPercent: 56, yPercent: 30, ageSec: bt });
       camKeyframes = [
-        { t: 0.0, pos: [-0.05, GY + 2.15, 7.75], lookAt: [-0.05, GY + 1.15, 0.05], fov: 40, ease: "linear" },
-        { t: 1.0, pos: [0.05, GY + 2.55, 9.9], lookAt: [-0.05, GY + 1.20, 0.05], fov: 40, ease: "in-out-quint" },
+        { t: 0.0, pos: [0.0, GY + 2.35, 9.15], lookAt: [-0.02, GY + 1.15, 0.05], fov: 40, ease: "linear" },
+        { t: 1.0, pos: [0.08, GY + 2.65, 10.7], lookAt: [-0.02, GY + 1.20, 0.05], fov: 40, ease: "in-out-quint" },
       ];
       break;
     }

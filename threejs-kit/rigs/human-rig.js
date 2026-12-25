@@ -63,26 +63,26 @@ export function createHumanRig({
   torso.add(neck);
   neck.add(headGroup);
 
-  // Pelvis base (no harsh seam slices) + tapered torso + overhanging shirt hem + belt + collar
-  const pelvisMesh = mkMesh(new THREE.CylinderGeometry(0.142, 0.138, 0.13, 18), pantsMat, { hull: false });
-  pelvisMesh.scale.set(1.06, 1, 0.78);
-  pelvisMesh.position.y = -0.02;
+  // Pelvis base (strictly narrower than belt/hem so thighs never clip waist!) + tapered torso + clean overhanging shirt hem + waist belt
+  const pelvisMesh = mkMesh(new THREE.CylinderGeometry(0.132, 0.128, 0.11, 18), pantsMat, { hull: false });
+  pelvisMesh.scale.set(1.02, 1, 0.72);
+  pelvisMesh.position.y = -0.025;
   hips.add(pelvisMesh);
 
-  const torsoMesh = mkMesh(new THREE.CylinderGeometry(0.195, 0.145, 0.46, 20), shirtMat);
+  const beltRim = mkMesh(new THREE.CylinderGeometry(0.146, 0.146, 0.046, 20), beltMat);
+  beltRim.scale.set(1.03, 1, 0.75);
+  beltRim.position.y = 0.032; // attached to hips so it stays locked to pants during forward lean!
+  hips.add(beltRim);
+
+  const torsoMesh = mkMesh(new THREE.CylinderGeometry(0.195, 0.146, 0.44, 20), shirtMat);
   torsoMesh.scale.set(1, 1, 0.68);
-  torsoMesh.position.y = -0.05;
+  torsoMesh.position.y = -0.03;
   torso.add(torsoMesh);
 
-  const shirtHem = mkMesh(new THREE.CylinderGeometry(0.153, 0.162, 0.12, 20), shirtMat);
-  shirtHem.scale.set(1.02, 1, 0.74);
-  shirtHem.position.y = -0.34;
+  const shirtHem = mkMesh(new THREE.CylinderGeometry(0.15, 0.158, 0.085, 20), shirtMat);
+  shirtHem.scale.set(1.04, 1, 0.76);
+  shirtHem.position.y = -0.255; // ends cleanly at belt top (+0.032 in hips space) — zero thigh clipping!
   torso.add(shirtHem);
-
-  const beltRim = mkMesh(new THREE.CylinderGeometry(0.152, 0.152, 0.042, 20), beltMat);
-  beltRim.scale.set(1.03, 1, 0.75);
-  beltRim.position.y = -0.285;
-  torso.add(beltRim);
 
   const collarRing = mkMesh(new THREE.TorusGeometry(0.068, 0.018, 10, 20), collarMat);
   collarRing.rotation.x = Math.PI * 0.5;
@@ -135,21 +135,22 @@ export function createHumanRig({
   nose.position.set(0, -0.012, 0.103);
   headGroup.add(nose);
 
+  const faceInkMat = new THREE.MeshBasicMaterial({ color: CODEBRUH_INK_COLOR });
   const eyes = [-1, 1].map((s) => {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.011, 10, 10), inkMat);
-    eye.scale.set(1, 1.18, 0.6);
-    eye.position.set(s * 0.036, 0.014, 0.095);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0135, 10, 10), faceInkMat);
+    eye.scale.set(1.05, 1.25, 0.7);
+    eye.position.set(s * 0.036, 0.012, 0.101);
     headGroup.add(eye);
     return eye;
   });
   const brows = [-1, 1].map((s) => {
-    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.009, 0.008), hairMat);
-    brow.position.set(s * 0.036, 0.038, 0.096);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.011, 0.008), hairMat);
+    brow.position.set(s * 0.036, 0.044, 0.102);
     headGroup.add(brow);
     return brow;
   });
-  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.009, 0.008), inkMat);
-  mouth.position.set(0, -0.052, 0.094);
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.012, 0.008), faceInkMat);
+  mouth.position.set(0, -0.052, 0.100);
   headGroup.add(mouth);
 
   // Arms + articulated 4-finger (proximal/distal) + opposable thumb hands + palm sockets
@@ -365,46 +366,46 @@ export function setFaceExpression(rig, expr = "neutral") {
   const { brows, mouth, eyes } = rig?.userData || {};
   if (!brows || !mouth) return;
   const [lb, rb] = brows;
-  lb.position.y = rb.position.y = 0.038;
+  lb.position.y = rb.position.y = 0.044;
   lb.rotation.z = rb.rotation.z = 0;
   mouth.scale.set(1, 1, 1);
   mouth.rotation.z = 0;
-  eyes?.forEach((e) => e.scale.set(1, 1.18, 0.6));
+  eyes?.forEach((e) => e.scale.set(1.05, 1.25, 0.7));
 
   if (expr === "happy") {
-    lb.position.y = rb.position.y = 0.043;
+    lb.position.y = rb.position.y = 0.049;
     lb.rotation.z = 0.14;
     rb.rotation.z = -0.14;
     mouth.scale.set(1.25, 1.4, 1);
   } else if (expr === "angry") {
-    lb.position.y = rb.position.y = 0.033;
+    lb.position.y = rb.position.y = 0.039;
     lb.rotation.z = -0.34;
     rb.rotation.z = 0.34;
     mouth.scale.set(0.9, 1.3, 1);
   } else if (expr === "surprised") {
-    lb.position.y = rb.position.y = 0.048;
+    lb.position.y = rb.position.y = 0.054;
     mouth.scale.set(0.65, 2.6, 1);
-    eyes?.forEach((e) => e.scale.set(1.18, 1.35, 0.6));
+    eyes?.forEach((e) => e.scale.set(1.22, 1.42, 0.7));
   } else if (expr === "sad") {
-    lb.position.y = rb.position.y = 0.036;
+    lb.position.y = rb.position.y = 0.042;
     lb.rotation.z = 0.28;
     rb.rotation.z = -0.28;
     mouth.scale.set(0.82, 0.9, 1);
   } else if (expr === "worried") {
-    lb.position.y = rb.position.y = 0.04;
+    lb.position.y = rb.position.y = 0.046;
     lb.rotation.z = 0.26;
     rb.rotation.z = -0.26;
     mouth.scale.set(0.84, 1.1, 1);
   } else if (expr === "pain") {
-    lb.position.y = rb.position.y = 0.032;
+    lb.position.y = rb.position.y = 0.038;
     lb.rotation.z = -0.32;
     rb.rotation.z = 0.32;
     mouth.scale.set(1.15, 1.85, 1);
-    eyes?.forEach((e) => e.scale.set(1.15, 0.52, 0.6));
+    eyes?.forEach((e) => e.scale.set(1.18, 0.56, 0.7));
   } else if (expr === "smirk") {
     lb.rotation.z = -0.08;
     rb.rotation.z = -0.16;
-    rb.position.y = 0.043;
+    rb.position.y = 0.049;
     mouth.rotation.z = 0.18;
   }
 }
@@ -481,10 +482,10 @@ export function setHumanPose(rig, pose = "idle", timeSec = 0, opts = {}) {
   setR(j.torso, 0.03 + b * 0.014, 0, 0);
   setR(j.neck, -0.04 - b * 0.01, -sw * 0.02, 0);
   setR(j.headGroup, -0.02, sin(t * 0.62) * 0.045, 0);
-  setR(j.leftHip, -0.08, 0.06, 0.045); setR(j.leftKnee, 0.16, 0, 0); setR(j.leftAnkle, -0.08, 0, -0.03);
-  setR(j.rightHip, -0.08, -0.06, -0.045); setR(j.rightKnee, 0.16, 0, 0); setR(j.rightAnkle, -0.08, 0, 0.03);
-  setR(j.leftShoulder, -0.06, -0.05, 0.14 + b * 0.012); setR(j.leftElbow, -0.28, 0, -0.05);
-  setR(j.rightShoulder, -0.06, 0.05, -0.14 - b * 0.012); setR(j.rightElbow, -0.28, 0, 0.05);
+  setR(j.leftHip, -0.08, 0.06, -0.045); setR(j.leftKnee, 0.16, 0, 0); setR(j.leftAnkle, -0.08, 0, 0.03);
+  setR(j.rightHip, -0.08, -0.06, 0.045); setR(j.rightKnee, 0.16, 0, 0); setR(j.rightAnkle, -0.08, 0, -0.03);
+  setR(j.leftShoulder, -0.06, -0.05, -0.14 - b * 0.012); setR(j.leftElbow, -0.28, 0, 0);
+  setR(j.rightShoulder, -0.06, 0.05, 0.14 + b * 0.012); setR(j.rightElbow, -0.28, 0, 0);
   hands("idleRelaxed");
   face("neutral");
 
@@ -500,10 +501,10 @@ export function setHumanPose(rig, pose = "idle", timeSec = 0, opts = {}) {
       j.hips?.position?.set(s * 0.022, baseY - 0.035 + abs(c) * 0.035, 0);
       setR(j.hips, 0.05, s * 0.11, -s * 0.045); setR(j.spine, 0.08, -s * 0.13, s * 0.03);
       setR(j.torso, 0.04, -s * 0.06, 0); setR(j.headGroup, -0.04, s * 0.05, 0);
-      setR(j.leftHip, lH, 0.03, 0.03); setR(j.leftKnee, lK, 0, 0); setR(j.leftAnkle, -(lH + lK) * 0.75 + s * 0.14, 0, 0);
-      setR(j.rightHip, rH, -0.03, -0.03); setR(j.rightKnee, rK, 0, 0); setR(j.rightAnkle, -(rH + rK) * 0.75 - s * 0.14, 0, 0);
-      setR(j.leftShoulder, s * 0.42 - 0.06, -0.05, 0.12); setR(j.leftElbow, -0.32 - max(0, -s) * 0.38, 0, -0.04);
-      setR(j.rightShoulder, -s * 0.42 - 0.06, 0.05, -0.12); setR(j.rightElbow, -0.32 - max(0, s) * 0.38, 0, 0.04);
+      setR(j.leftHip, lH, 0.03, -0.03); setR(j.leftKnee, lK, 0, 0); setR(j.leftAnkle, -(lH + lK) * 0.75 + s * 0.14, 0, 0);
+      setR(j.rightHip, rH, -0.03, 0.03); setR(j.rightKnee, rK, 0, 0); setR(j.rightAnkle, -(rH + rK) * 0.75 - s * 0.14, 0, 0);
+      setR(j.leftShoulder, s * 0.42 - 0.06, -0.05, -0.12); setR(j.leftElbow, -0.32 - max(0, -s) * 0.38, 0, 0);
+      setR(j.rightShoulder, -s * 0.42 - 0.06, 0.05, 0.12); setR(j.rightElbow, -0.32 - max(0, s) * 0.38, 0, 0);
       break;
     }
 
@@ -514,10 +515,10 @@ export function setHumanPose(rig, pose = "idle", timeSec = 0, opts = {}) {
       j.hips?.position?.set(s * 0.028, baseY - 0.075 + abs(c) * 0.075, 0.03);
       setR(j.hips, 0.12, s * 0.18, -s * 0.06); setR(j.spine, 0.22, -s * 0.22, s * 0.04);
       setR(j.torso, 0.1, -s * 0.1, 0); setR(j.neck, -0.16, 0, 0); setR(j.headGroup, -0.08, s * 0.08, 0);
-      setR(j.leftHip, lH, 0.02, 0.02); setR(j.leftKnee, lK, 0, 0); setR(j.leftAnkle, -0.22 + s * 0.32, 0, 0);
-      setR(j.rightHip, rH, -0.02, -0.02); setR(j.rightKnee, rK, 0, 0); setR(j.rightAnkle, -0.22 - s * 0.32, 0, 0);
-      setR(j.leftShoulder, s * 0.88 - 0.14, -0.12, 0.18); setR(j.leftElbow, -1.42 + max(0, s) * 0.35, 0, -0.08);
-      setR(j.rightShoulder, -s * 0.88 - 0.14, 0.12, -0.18); setR(j.rightElbow, -1.42 + max(0, -s) * 0.35, 0, 0.08);
+      setR(j.leftHip, lH, 0.02, -0.02); setR(j.leftKnee, lK, 0, 0); setR(j.leftAnkle, -0.22 + s * 0.32, 0, 0);
+      setR(j.rightHip, rH, -0.02, 0.02); setR(j.rightKnee, rK, 0, 0); setR(j.rightAnkle, -0.22 - s * 0.32, 0, 0);
+      setR(j.leftShoulder, s * 0.88 - 0.14, -0.12, -0.18); setR(j.leftElbow, -1.42 + max(0, s) * 0.35, 0, 0);
+      setR(j.rightShoulder, -s * 0.88 - 0.14, 0.12, 0.18); setR(j.rightElbow, -1.42 + max(0, -s) * 0.35, 0, 0);
       hands("fist");
       break;
     }
@@ -526,19 +527,19 @@ export function setHumanPose(rig, pose = "idle", timeSec = 0, opts = {}) {
       j.hips?.position?.set(0, baseY - 0.37 + b * 0.005, -0.02);
       setR(j.hips, 0.06, -0.08, 0.02); setR(j.spine, 0.16 + b * 0.015, 0.08, 0); setR(j.torso, 0.08, 0, 0);
       setR(j.neck, -0.12, 0, 0); setR(j.headGroup, -0.06, 0.04, 0);
-      setR(j.leftHip, -1.32, 0.08, 0.08); setR(j.leftKnee, 1.38, 0, 0); setR(j.leftAnkle, -0.06, 0, 0);
-      setR(j.rightHip, 0.18, -0.04, -0.05); setR(j.rightKnee, 1.48, 0, 0); setR(j.rightAnkle, -0.28, 0, 0);
-      setR(j.leftShoulder, -0.58, -0.12, 0.18); setR(j.leftElbow, -0.62, 0, -0.06);
-      setR(j.rightShoulder, -0.42, 0.14, -0.18); setR(j.rightElbow, -0.78, 0, 0.06);
+      setR(j.leftHip, -1.32, 0.08, -0.08); setR(j.leftKnee, 1.38, 0, 0); setR(j.leftAnkle, -0.06, 0, 0);
+      setR(j.rightHip, 0.18, -0.04, 0.05); setR(j.rightKnee, 1.48, 0, 0); setR(j.rightAnkle, -0.28, 0, 0);
+      setR(j.leftShoulder, -0.58, -0.12, -0.18); setR(j.leftElbow, -0.62, 0, 0);
+      setR(j.rightShoulder, -0.42, 0.14, 0.18); setR(j.rightElbow, -0.78, 0, 0);
       break;
 
     case "point":
       setR(j.hips, 0.02, -0.14, 0.02); setR(j.spine, 0.05, 0.16, 0); setR(j.torso, 0.03, 0.08, 0);
       setR(j.headGroup, -0.03, -0.08, 0);
-      setR(j.leftHip, -0.16, 0.08, 0.06); setR(j.leftKnee, 0.24, 0, 0); setR(j.leftAnkle, -0.08, 0, 0);
-      setR(j.rightHip, 0.06, -0.1, -0.06); setR(j.rightKnee, 0.14, 0, 0); setR(j.rightAnkle, -0.2, 0, 0);
-      setR(j.rightShoulder, -1.38 + b * 0.02, -0.08, -0.1); setR(j.rightElbow, -0.12, 0, 0); setR(j.rightWrist, 0.04, 0, 0);
-      setR(j.leftShoulder, -0.12, -0.08, 0.22); setR(j.leftElbow, -0.48, 0, -0.06);
+      setR(j.leftHip, -0.16, 0.08, -0.06); setR(j.leftKnee, 0.24, 0, 0); setR(j.leftAnkle, -0.08, 0, 0);
+      setR(j.rightHip, 0.06, -0.1, 0.06); setR(j.rightKnee, 0.14, 0, 0); setR(j.rightAnkle, -0.2, 0, 0);
+      setR(j.rightShoulder, -1.38 + b * 0.02, -0.08, 0.1); setR(j.rightElbow, -0.12, 0, 0); setR(j.rightWrist, 0.04, 0, 0);
+      setR(j.leftShoulder, -0.12, -0.08, -0.22); setR(j.leftElbow, -0.48, 0, 0);
       hands("idleRelaxed", "point");
       break;
 
@@ -546,10 +547,10 @@ export function setHumanPose(rig, pose = "idle", timeSec = 0, opts = {}) {
       const sweep = sin(t * 2.6) * 0.24;
       j.hips?.position?.set(0, baseY - 0.04, 0);
       setR(j.hips, 0.05, -0.14, 0); setR(j.spine, 0.14, 0.12 + sweep * 0.35, 0); setR(j.headGroup, 0.04, sweep * 0.28, 0);
-      setR(j.leftHip, -0.24, 0.08, 0.06); setR(j.leftKnee, 0.36, 0, 0); setR(j.leftAnkle, -0.12, 0, 0);
-      setR(j.rightHip, 0.08, -0.1, -0.06); setR(j.rightKnee, 0.22, 0, 0); setR(j.rightAnkle, -0.3, 0, 0);
-      setR(j.rightShoulder, -1.12, sweep, -0.12); setR(j.rightElbow, -0.46, 0, 0); setR(j.rightWrist, -0.12, sweep * 0.4, 0);
-      setR(j.leftShoulder, -0.24, -0.1, 0.24); setR(j.leftElbow, -0.68, 0, -0.08);
+      setR(j.leftHip, -0.24, 0.08, -0.06); setR(j.leftKnee, 0.36, 0, 0); setR(j.leftAnkle, -0.12, 0, 0);
+      setR(j.rightHip, 0.08, -0.1, 0.06); setR(j.rightKnee, 0.22, 0, 0); setR(j.rightAnkle, -0.3, 0, 0);
+      setR(j.rightShoulder, -1.12, sweep, 0.12); setR(j.rightElbow, -0.46, 0, 0); setR(j.rightWrist, -0.12, sweep * 0.4, 0);
+      setR(j.leftShoulder, -0.24, -0.1, -0.24); setR(j.leftElbow, -0.68, 0, 0);
       hands("idleRelaxed", "gripProp");
       break;
     }
@@ -559,10 +560,10 @@ export function setHumanPose(rig, pose = "idle", timeSec = 0, opts = {}) {
       j.hips?.position?.set(0, baseY - 0.12, 0.02);
       setR(j.hips, 0.1, -0.18, 0.02); setR(j.spine, 0.32, 0.14, 0); setR(j.torso, 0.14, 0.06, 0);
       setR(j.neck, 0.16, 0, 0); setR(j.headGroup, 0.26, -0.05, 0);
-      setR(j.leftHip, -0.42, 0.1, 0.08); setR(j.leftKnee, 0.66, 0, 0); setR(j.leftAnkle, -0.24, 0, 0);
-      setR(j.rightHip, -0.16, -0.1, -0.08); setR(j.rightKnee, 0.48, 0, 0); setR(j.rightAnkle, -0.32, 0, 0);
-      setR(j.rightShoulder, -0.92, 0.22 + weave, -0.22); setR(j.rightElbow, -1.08, 0, 0.08); setR(j.rightWrist, 0.18, weave, 0);
-      setR(j.leftShoulder, -0.82, -0.38, 0.24); setR(j.leftElbow, -1.24, 0, -0.12);
+      setR(j.leftHip, -0.42, 0.1, -0.08); setR(j.leftKnee, 0.66, 0, 0); setR(j.leftAnkle, -0.24, 0, 0);
+      setR(j.rightHip, -0.16, -0.1, 0.08); setR(j.rightKnee, 0.48, 0, 0); setR(j.rightAnkle, -0.32, 0, 0);
+      setR(j.rightShoulder, -0.92, 0.22 + weave, 0.18); setR(j.rightElbow, -1.08, 0, 0); setR(j.rightWrist, 0.18, weave, 0);
+      setR(j.leftShoulder, -0.82, -0.28, -0.18); setR(j.leftElbow, -1.24, 0, 0);
       hands("grip", "gripProp");
       break;
     }
@@ -572,10 +573,10 @@ export function setHumanPose(rig, pose = "idle", timeSec = 0, opts = {}) {
       j.hips?.position?.set(0, baseY - 0.08, 0.03);
       setR(j.hips, 0.08, -0.22, 0); setR(j.spine, 0.24, 0.2, 0); setR(j.torso, 0.1, 0.06, 0);
       setR(j.headGroup, 0.06, -0.06, 0);
-      setR(j.leftHip, -0.44, 0.08, 0.08); setR(j.leftKnee, 0.62, 0, 0); setR(j.leftAnkle, -0.18, 0, 0);
-      setR(j.rightHip, 0.18, -0.12, -0.08); setR(j.rightKnee, 0.26, 0, 0); setR(j.rightAnkle, -0.44, 0, 0);
-      setR(j.rightShoulder, -1.16 + vib, 0.12, -0.2); setR(j.rightElbow, -0.78 - vib, 0, 0.06); setR(j.rightWrist, 0.1, 0, vib);
-      setR(j.leftShoulder, -1.04 - vib, -0.46, 0.22); setR(j.leftElbow, -0.96 + vib, 0, -0.1);
+      setR(j.leftHip, -0.44, 0.08, -0.08); setR(j.leftKnee, 0.62, 0, 0); setR(j.leftAnkle, -0.18, 0, 0);
+      setR(j.rightHip, 0.18, -0.12, 0.08); setR(j.rightKnee, 0.26, 0, 0); setR(j.rightAnkle, -0.44, 0, 0);
+      setR(j.rightShoulder, -1.16 + vib, 0.12, 0.18); setR(j.rightElbow, -0.78 - vib, 0, 0); setR(j.rightWrist, 0.1, 0, vib);
+      setR(j.leftShoulder, -1.04 - vib, -0.32, -0.18); setR(j.leftElbow, -0.96 + vib, 0, 0);
       hands("grip", "gripProp");
       break;
     }
@@ -588,10 +589,10 @@ export function setHumanPose(rig, pose = "idle", timeSec = 0, opts = {}) {
       const rEx = p < 0.38 ? lerp(-0.3, -1.32, wind) : p < 0.62 ? lerp(-1.32, -0.18, snap) : lerp(-0.18, -0.68, fol);
       j.hips?.position?.set(0, baseY - 0.09, lerp(-0.04, 0.08, clamp((p - 0.3) / 0.35)));
       setR(j.hips, 0.08, yaw * 0.45, 0); setR(j.spine, lerp(-0.08, 0.26, snap), yaw * 0.75, 0);
-      setR(j.leftHip, -0.48, 0.08, 0.08); setR(j.leftKnee, 0.58, 0, 0); setR(j.leftAnkle, -0.1, 0, 0);
-      setR(j.rightHip, 0.28, -0.1, -0.08); setR(j.rightKnee, 0.24, 0, 0); setR(j.rightAnkle, -0.52, 0, 0);
-      setR(j.rightShoulder, rSx, yaw * 0.45, -0.34); setR(j.rightElbow, rEx, 0, 0.08);
-      setR(j.leftShoulder, lerp(-1.12, 0.25, snap), -0.2, 0.28); setR(j.leftElbow, -0.78, 0, -0.08);
+      setR(j.leftHip, -0.48, 0.08, -0.08); setR(j.leftKnee, 0.58, 0, 0); setR(j.leftAnkle, -0.1, 0, 0);
+      setR(j.rightHip, 0.28, -0.1, 0.08); setR(j.rightKnee, 0.24, 0, 0); setR(j.rightAnkle, -0.52, 0, 0);
+      setR(j.rightShoulder, rSx, yaw * 0.45, 0.34); setR(j.rightElbow, rEx, 0, 0);
+      setR(j.leftShoulder, lerp(-1.12, 0.25, snap), -0.2, -0.28); setR(j.leftElbow, -0.78, 0, 0);
       hands("open", p < 0.5 ? "grip" : "open");
       break;
     }
@@ -602,7 +603,7 @@ export function setHumanPose(rig, pose = "idle", timeSec = 0, opts = {}) {
         const u = clamp(p / 0.32), e = u * u * (3 - 2 * u);
         j.hips?.position?.set(0, baseY - 0.03 - e * 0.03, e * 0.04);
         setR(j.spine, 0.06 + e * 0.18, e * 0.12, 0); setR(j.torso, 0.04 + e * 0.08, 0, 0);
-        setR(j.rightShoulder, lerp(-0.1, -1.22, e), lerp(0.05, 0.16, e), -0.12);
+        setR(j.rightShoulder, lerp(-0.1, -1.22, e), lerp(0.05, 0.16, e), 0.12);
         setR(j.rightElbow, lerp(-0.32, -0.22, e), 0, 0);
         hands("idleRelaxed", "open"); face("worried");
       } else if (p < 0.56) {
@@ -611,23 +612,23 @@ export function setHumanPose(rig, pose = "idle", timeSec = 0, opts = {}) {
         setR(j.spine, lerp(0.24, -0.24, k), lerp(0.12, -0.22, k), k * 0.06);
         setR(j.torso, lerp(0.12, -0.14, k), -k * 0.12, 0);
         setR(j.headGroup, lerp(0.06, -0.24, k), -k * 0.16, k * 0.08);
-        setR(j.leftHip, -0.32 * k - 0.08, 0.08, 0.07); setR(j.leftKnee, 0.16 + 0.44 * k, 0, 0); setR(j.leftAnkle, -0.08 - 0.12 * k, 0, 0);
-        setR(j.rightHip, -0.34 * k - 0.08, -0.08, -0.07); setR(j.rightKnee, 0.16 + 0.48 * k, 0, 0); setR(j.rightAnkle, -0.08 - 0.14 * k, 0, 0);
-        setR(j.rightShoulder, lerp(-1.22, -0.52, k), lerp(0.16, 0.38, k), lerp(-0.12, -0.46, k));
-        setR(j.rightElbow, lerp(-0.22, -1.65, k), 0, 0.12 * k); setR(j.rightWrist, 0.32 * k, 0, -0.22 * k);
-        setR(j.leftShoulder, -0.45 * k - 0.06, -0.18, 0.36 * k + 0.14); setR(j.leftElbow, -0.28 - 0.78 * k, 0, -0.08);
+        setR(j.leftHip, -0.32 * k - 0.08, 0.08, -0.06); setR(j.leftKnee, 0.16 + 0.44 * k, 0, 0); setR(j.leftAnkle, -0.08 - 0.12 * k, 0, 0);
+        setR(j.rightHip, -0.34 * k - 0.08, -0.08, 0.06); setR(j.rightKnee, 0.16 + 0.48 * k, 0, 0); setR(j.rightAnkle, -0.08 - 0.14 * k, 0, 0);
+        setR(j.rightShoulder, lerp(-1.22, -0.52, k), lerp(0.16, 0.28, k), lerp(0.12, 0.38, k));
+        setR(j.rightElbow, lerp(-0.22, -1.65, k), 0, 0); setR(j.rightWrist, 0.32 * k, 0, 0.22 * k);
+        setR(j.leftShoulder, -0.45 * k - 0.06, -0.18, -0.32 * k - 0.14); setR(j.leftElbow, -0.28 - 0.78 * k, 0, 0);
         hands("open", "painFlinch"); face("pain");
       } else {
         const sh = sin(t * 38), sh2 = cos(t * 34);
         j.hips?.position?.set(0, baseY - 0.11 + abs(sh) * 0.012, -0.04);
         setR(j.spine, -0.12, -0.14, 0.04); setR(j.torso, -0.06, -0.08, 0);
         setR(j.headGroup, 0.14, -0.22, 0.08);
-        setR(j.leftHip, -0.28, 0.08, 0.06); setR(j.leftKnee, 0.46, 0, 0); setR(j.leftAnkle, -0.18, 0, 0);
-        setR(j.rightHip, -0.3, -0.08, -0.06); setR(j.rightKnee, 0.5, 0, 0); setR(j.rightAnkle, -0.2, 0, 0);
-        setR(j.rightShoulder, -0.64 + sh * 0.08, 0.28, -0.36 + sh2 * 0.1);
-        setR(j.rightElbow, -1.48 + sh * 0.28, 0, 0.18 + sh2 * 0.14);
+        setR(j.leftHip, -0.28, 0.08, -0.06); setR(j.leftKnee, 0.46, 0, 0); setR(j.leftAnkle, -0.18, 0, 0);
+        setR(j.rightHip, -0.3, -0.08, 0.06); setR(j.rightKnee, 0.5, 0, 0); setR(j.rightAnkle, -0.2, 0, 0);
+        setR(j.rightShoulder, -0.64 + sh * 0.08, 0.24, 0.34 + sh2 * 0.08);
+        setR(j.rightElbow, -1.48 + sh * 0.28, 0, 0);
         setR(j.rightWrist, 0.18 + sh * 0.42, sh2 * 0.28, sh * 0.46);
-        setR(j.leftShoulder, -0.42, -0.2, 0.28); setR(j.leftElbow, -0.88, 0, -0.1);
+        setR(j.leftShoulder, -0.42, -0.2, -0.26); setR(j.leftElbow, -0.88, 0, 0);
         hands("open", "painFlinch"); face("pain");
       }
       break;
@@ -636,10 +637,10 @@ export function setHumanPose(rig, pose = "idle", timeSec = 0, opts = {}) {
     case "hold_lid":
       j.hips?.position?.set(0, baseY - 0.04, -0.02);
       setR(j.spine, -0.06 + b * 0.015, -0.12, 0.03); setR(j.headGroup, 0.06, 0.1, -0.05);
-      setR(j.leftHip, -0.18, 0.08, 0.06); setR(j.leftKnee, 0.28, 0, 0); setR(j.leftAnkle, -0.1, 0, 0);
-      setR(j.rightHip, -0.12, -0.08, -0.06); setR(j.rightKnee, 0.24, 0, 0); setR(j.rightAnkle, -0.12, 0, 0);
-      setR(j.rightShoulder, -1.08 + b * 0.03, 0.2, -0.24); setR(j.rightElbow, -0.86, 0, 0.08); setR(j.rightWrist, 0.24, -0.12, 0);
-      setR(j.leftShoulder, -0.52, -0.18, 0.22); setR(j.leftElbow, -0.92, 0, -0.08);
+      setR(j.leftHip, -0.18, 0.08, -0.06); setR(j.leftKnee, 0.28, 0, 0); setR(j.leftAnkle, -0.1, 0, 0);
+      setR(j.rightHip, -0.12, -0.08, 0.06); setR(j.rightKnee, 0.24, 0, 0); setR(j.rightAnkle, -0.12, 0, 0);
+      setR(j.rightShoulder, -1.08 + b * 0.03, 0.2, 0.2); setR(j.rightElbow, -0.86, 0, 0); setR(j.rightWrist, 0.24, -0.12, 0);
+      setR(j.leftShoulder, -0.52, -0.18, -0.22); setR(j.leftElbow, -0.92, 0, 0);
       hands("open", "gripProp"); face("worried");
       break;
 
@@ -647,11 +648,11 @@ export function setHumanPose(rig, pose = "idle", timeSec = 0, opts = {}) {
       j.hips?.position?.set(sw * 0.012, baseY - 0.022 + b * 0.005, 0);
       setR(j.spine, 0.04 + b * 0.01, -0.06, 0); setR(j.torso, 0.02, 0, 0);
       setR(j.headGroup, 0.08, 0.05, 0);
-      setR(j.leftShoulder, -0.18, -0.08, 0.16);
-      setR(j.leftElbow, -1.45, 0, -0.02);
+      setR(j.leftShoulder, -0.18, -0.08, -0.16);
+      setR(j.leftElbow, -1.45, 0, 0);
       setR(j.leftWrist, -0.01 * b, 0, 0);
-      setR(j.rightShoulder, -0.72 + b * 0.02, 0.18, -0.16);
-      setR(j.rightElbow, -0.78 - b * 0.03, 0, 0.04);
+      setR(j.rightShoulder, -0.72 + b * 0.02, 0.18, 0.18);
+      setR(j.rightElbow, -0.78 - b * 0.03, 0, 0);
       setR(j.rightWrist, 0.12, -0.08, 0);
       hands("holdPlate", "gripProp");
       break;
@@ -661,10 +662,10 @@ export function setHumanPose(rig, pose = "idle", timeSec = 0, opts = {}) {
       j.hips?.position?.set(0, baseY - 0.18, 0.08);
       setR(j.hips, 0.22, -0.08, 0); setR(j.spine, 0.42 + tr, 0.06, 0); setR(j.torso, 0.2, 0, 0);
       setR(j.neck, -0.22, 0, 0); setR(j.headGroup, -0.12, 0, 0);
-      setR(j.leftHip, -0.72, 0.06, 0.07); setR(j.leftKnee, 0.94, 0, 0); setR(j.leftAnkle, -0.22, 0, 0);
-      setR(j.rightHip, 0.46, -0.06, -0.07); setR(j.rightKnee, 0.28, 0, 0); setR(j.rightAnkle, -0.74, 0, 0);
-      setR(j.leftShoulder, -1.32 + tr, -0.12, 0.14); setR(j.leftElbow, -0.34, 0, -0.04); setR(j.leftWrist, -0.68, 0, 0);
-      setR(j.rightShoulder, -1.32 - tr, 0.12, -0.14); setR(j.rightElbow, -0.34, 0, 0.04); setR(j.rightWrist, -0.68, 0, 0);
+      setR(j.leftHip, -0.72, 0.06, -0.07); setR(j.leftKnee, 0.94, 0, 0); setR(j.leftAnkle, -0.22, 0, 0);
+      setR(j.rightHip, 0.46, -0.06, 0.07); setR(j.rightKnee, 0.28, 0, 0); setR(j.rightAnkle, -0.74, 0, 0);
+      setR(j.leftShoulder, -1.32 + tr, -0.12, -0.14); setR(j.leftElbow, -0.34, 0, 0); setR(j.leftWrist, -0.68, 0, 0);
+      setR(j.rightShoulder, -1.32 - tr, 0.12, 0.14); setR(j.rightElbow, -0.34, 0, 0); setR(j.rightWrist, -0.68, 0, 0);
       hands("open"); face("angry");
       break;
     }
@@ -675,10 +676,10 @@ export function setHumanPose(rig, pose = "idle", timeSec = 0, opts = {}) {
       setR(j.hips, 0.06, sin(t * 7.2) * 0.1, sin(t * 6.5) * 0.05);
       setR(j.spine, -0.05 + kB * 0.06, -sin(t * 7.2) * 0.12, -sin(t * 6.5) * 0.06);
       setR(j.headGroup, -0.08, sin(t * 9.5) * 0.18, sin(t * 8.2) * 0.08);
-      setR(j.leftHip, -0.24 - kB * 0.14, 0.09, 0.08); setR(j.leftKnee, 0.4 + kB * 0.24, 0, 0); setR(j.leftAnkle, -0.16 - kB * 0.1, 0, 0);
-      setR(j.rightHip, -0.22 - kB * 0.14, -0.09, -0.08); setR(j.rightKnee, 0.38 + kB * 0.24, 0, 0); setR(j.rightAnkle, -0.16 - kB * 0.1, 0, 0);
-      setR(j.leftShoulder, -2.14 + wL * 0.2, -0.16, 0.52 + wL * 0.28); setR(j.leftElbow, -0.92 + wL * 0.34, 0, -0.22); setR(j.leftWrist, 0, 0, wL * 0.32);
-      setR(j.rightShoulder, -2.28 + wR * 0.22, 0.16, -0.46 + wR * 0.3); setR(j.rightElbow, -1.08 - wR * 0.36, 0, 0.24); setR(j.rightWrist, 0, 0, wR * 0.34);
+      setR(j.leftHip, -0.24 - kB * 0.14, 0.09, -0.06); setR(j.leftKnee, 0.4 + kB * 0.24, 0, 0); setR(j.leftAnkle, -0.16 - kB * 0.1, 0, 0);
+      setR(j.rightHip, -0.22 - kB * 0.14, -0.09, 0.06); setR(j.rightKnee, 0.38 + kB * 0.24, 0, 0); setR(j.rightAnkle, -0.16 - kB * 0.1, 0, 0);
+      setR(j.leftShoulder, -2.18 + wL * 0.18, 0.1, -0.56 - wL * 0.22); setR(j.leftElbow, -0.68 + wL * 0.26, 0, 0); setR(j.leftWrist, 0, 0, -wL * 0.28);
+      setR(j.rightShoulder, -2.30 + wR * 0.2, -0.1, 0.54 + wR * 0.22); setR(j.rightElbow, -0.78 - wR * 0.26, 0, 0); setR(j.rightWrist, 0, 0, wR * 0.28);
       hands("wavePanic"); face("worried");
       break;
     }
@@ -688,10 +689,10 @@ export function setHumanPose(rig, pose = "idle", timeSec = 0, opts = {}) {
       j.hips?.position?.set(0, baseY - 0.08 + abs(tr) * 0.2, -0.02);
       setR(j.spine, 0.1, tr * 1.4, 0); setR(j.torso, 0.06, 0, 0);
       setR(j.headGroup, -0.06, sin(t * 5.4) * 0.14, tr * 1.6);
-      setR(j.leftHip, -0.22, 0.08, 0.07); setR(j.leftKnee, 0.38, 0, 0); setR(j.leftAnkle, -0.16, 0, 0);
-      setR(j.rightHip, -0.22, -0.08, -0.07); setR(j.rightKnee, 0.38, 0, 0); setR(j.rightAnkle, -0.16, 0, 0);
-      setR(j.leftShoulder, -2.36 + tr, -0.38, 0.64); setR(j.leftElbow, -1.78, 0, -0.34); setR(j.leftWrist, 0.18, 0, -0.15);
-      setR(j.rightShoulder, -2.36 - tr, 0.38, -0.64); setR(j.rightElbow, -1.78, 0, 0.34); setR(j.rightWrist, 0.18, 0, 0.15);
+      setR(j.leftHip, -0.22, 0.08, -0.07); setR(j.leftKnee, 0.38, 0, 0); setR(j.leftAnkle, -0.16, 0, 0);
+      setR(j.rightHip, -0.22, -0.08, 0.07); setR(j.rightKnee, 0.38, 0, 0); setR(j.rightAnkle, -0.16, 0, 0);
+      setR(j.leftShoulder, -2.36 + tr, 0.22, -0.62); setR(j.leftElbow, -1.78, 0, 0.28); setR(j.leftWrist, 0.18, 0, 0.15);
+      setR(j.rightShoulder, -2.36 - tr, -0.22, 0.62); setR(j.rightElbow, -1.78, 0, -0.28); setR(j.rightWrist, 0.18, 0, -0.15);
       hands("open"); face("surprised");
       break;
     }
@@ -700,10 +701,10 @@ export function setHumanPose(rig, pose = "idle", timeSec = 0, opts = {}) {
       j.hips?.position?.set(0, opts.seatHeight ?? 0.48, -0.06);
       setR(j.hips, -0.04, 0, 0); setR(j.spine, 0.08 + b * 0.014, 0, 0); setR(j.torso, 0.04 + b * 0.012, 0, 0);
       setR(j.headGroup, -0.03, sin(t * 0.55) * 0.05, 0);
-      setR(j.leftHip, -1.48, 0.08, 0.07); setR(j.leftKnee, 1.48, 0, 0); setR(j.leftAnkle, 0.02, 0, 0);
-      setR(j.rightHip, -1.46, -0.08, -0.07); setR(j.rightKnee, 1.46, 0, 0); setR(j.rightAnkle, 0.02, 0, 0);
-      setR(j.leftShoulder, -0.34, -0.12, 0.16); setR(j.leftElbow, -0.82, 0, -0.08);
-      setR(j.rightShoulder, -0.34, 0.12, -0.16); setR(j.rightElbow, -0.82, 0, 0.08);
+      setR(j.leftHip, -1.48, 0.08, -0.07); setR(j.leftKnee, 1.48, 0, 0); setR(j.leftAnkle, 0.02, 0, 0);
+      setR(j.rightHip, -1.46, -0.08, 0.07); setR(j.rightKnee, 1.46, 0, 0); setR(j.rightAnkle, 0.02, 0, 0);
+      setR(j.leftShoulder, -0.34, -0.12, -0.16); setR(j.leftElbow, -0.82, 0, 0);
+      setR(j.rightShoulder, -0.34, 0.12, 0.16); setR(j.rightElbow, -0.82, 0, 0);
       break;
   }
 }

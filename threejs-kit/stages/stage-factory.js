@@ -188,16 +188,20 @@ function addGrassTufts(parent, rng, count, bounds, baseY, color = 0x5da644) {
   const inst = new THREE.InstancedMesh(geo, mat(color), count);
   inst.receiveShadow = true;
   const dummy = new THREE.Object3D();
+  let placed = 0;
   for (let i = 0; i < count; i++) {
     const cx = bounds.minX + rng() * (bounds.maxX - bounds.minX);
     const cz = bounds.minZ + rng() * (bounds.maxZ - bounds.minZ);
+    // Keep hero patio/drum/scorch clearing free of grass tufts poking through dirt or decals
+    if (Math.hypot(cx - 0.5, cz) < 2.6) continue;
     dummy.position.set(cx, baseY, cz);
     dummy.rotation.set((rng() - 0.5) * 0.25, rng() * Math.PI * 2, (rng() - 0.5) * 0.25);
     const sc = 0.75 + rng() * 0.7;
     dummy.scale.set(sc, sc * (0.85 + rng() * 0.5), sc);
     dummy.updateMatrix();
-    inst.setMatrixAt(i, dummy.matrix);
+    inst.setMatrixAt(placed++, dummy.matrix);
   }
+  inst.count = placed;
   inst.instanceMatrix.needsUpdate = true;
   parent.add(inst);
   return inst;
