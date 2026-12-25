@@ -5,11 +5,18 @@ import {
   createContactShadowDecal,
 } from "../shaders/procedural-textures.js";
 import { buildStageArchetype } from "../stages/stage-factory.js";
-import { createHumanRig, setHumanPose } from "../rigs/human-rig.js";
+import {
+  createHumanRig,
+  setHumanPose,
+  setFaceExpression,
+  setHandPreset,
+  solveArmIK,
+} from "../rigs/human-rig.js";
 import {
   createSprayCanProp,
   createWeldingTorchProp,
   createDrillProp,
+  createTongsProp,
   createSardineCanBanner,
   createPlateWithSteakProp,
   createFlameCluster,
@@ -213,23 +220,79 @@ const BEATS = [
 ];
 
 // =========================================================
-// ORIGINAL SIGNATURE codebruh human-rig.js + World-Space Tools
+// ORIGINAL SIGNATURE codebruh human-rig.js + Direct Palm Sockets (neon rebuild)
 // =========================================================
 const human = createHumanRig({ variant: "adult", outfit: "tee", shirtColor: 0xd9452b });
 human.scale.setScalar(1.24);
 scene.add(human);
 const humanShadow = createContactShadowDecal({ radiusX: 0.54, radiusZ: 0.42, opacity: 0.34, y: GY + 0.016 });
+humanShadow.visible = false; // human-rig.js alignFeetToY drives per-shoe contact shadows
 scene.add(humanShadow);
 
-const handAnchor = new THREE.Group();
 const sprayCan = createSprayCanProp(0x2c333b);
 const torch = createWeldingTorchProp();
 const drill = createDrillProp();
+const tongs = createTongsProp();
 const handPlate = createPlateWithSteakProp();
-handPlate.scale.setScalar(1.05);
-handAnchor.add(sprayCan, torch, drill, handPlate);
-scene.add(handAnchor);
-const _handWorldPos = new THREE.Vector3();
+
+// Mount right-hand tools directly to palm-center socket (grips centered at 0,0,0)
+sprayCan.position.set(0, 0.02, 0.03);
+sprayCan.rotation.set(0.14, 0, 0);
+torch.position.set(0, -0.01, 0.04);
+torch.rotation.set(0.26, 0, 0);
+drill.position.set(0, 0.01, 0.04);
+drill.rotation.set(0.08, 0, 0);
+tongs.position.set(0, 0, 0.04);
+tongs.rotation.set(0.12, -0.08, 0);
+
+human.userData.rightHandSocket.add(sprayCan, torch, drill, tongs);
+human.userData.leftHandSocket.add(handPlate);
+
+// Scratch math objects (zero per-frame allocations)
+const _upAxis = new THREE.Vector3(0, 1, 0);
+const _sockQuat = new THREE.Quaternion();
+const _invSockQuat = new THREE.Quaternion();
+const _targetQuat = new THREE.Quaternion();
+const _plateOff = new THREE.Vector3();
+const _ikTarget = new THREE.Vector3();
+const _ikTarget2 = new THREE.Vector3();
+const _ikPole = new THREE.Vector3();
+const _ikPole2 = new THREE.Vector3();
+const _reachFrom = new THREE.Vector3();
+const _coalGray = new THREE.Color(0x767a80);
+const _coalHot = new THREE.Color(0xff5511);
+
+function levelHandPlate(yawOffset = 0) {
+  const sock = human.userData.leftHandSocket;
+  sock.getWorldQuaternion(_sockQuat);
+  _invSockQuat.copy(_sockQuat).invert();
+  _targetQuat.setFromAxisAngle(_upAxis, human.rotation.y + yawOffset);
+  handPlate.quaternion.copy(_invSockQuat).multiply(_targetQuat);
+  // Keep plate bottom (y = 0) resting flush directly above palm center
+  _plateOff.set(0, 0.028, 0).applyQuaternion(_invSockQuat);
+  handPlate.position.copy(_plateOff);
+}
+
+function getLidHandleWorldPosition(targetVec = new THREE.Vector3()) {
+  grillRoot.updateMatrixWorld(true);
+  targetVec.set(0, 0.14, 0.16); // hBar center in handleGroup local space
+  return handleGroup.localToWorld(targetVec);
+}
+
+function getElbowPoleWorld(side, out = _ikPole, ly = 0.88, lz = -0.28) {
+  const lx = side === "right" ? -0.52 : 0.52;
+  return human.localToWorld(out.set(lx, ly, lz));
+}
+
+function setHandleHeat(intensity) {
+  handleGroup.traverse((child) => {
+    const mat = child.material;
+    if (child.isMesh && mat && "emissive" in mat) {
+      mat.emissive.setHex(intensity > 0.01 ? 0xff3b0a : 0x000000);
+      mat.emissiveIntensity = intensity;
+    }
+  });
+}
 
 // 3 friends for Beat 8 pushing across yard!
 const friendsGroup = new THREE.Group();
@@ -637,28 +700,59 @@ function drawThermometerOverlay(value01) {
 }
 
 function setActiveTool(name) {
-  sprayCan.visible = name === "spray";
-  torch.visible = name === "torch";
-  drill.visible = name === "drill";
-  handPlate.visible = name === "plate";
+  const key = name || "none";
+  sprayCan.visible = key === "spray" || key === "sprayCan";
+  torch.visible = key === "torch";
+  drill.visible = key === "drill";
+  tongs.visible = key === "tongs" || key === "plate_tongs";
+  handPlate.visible = key === "plate" || key === "plate_tongs";
 }
 
-function placeHuman(x, z, yaw, pose, t, show = true) {
+function placeHuman(x, z, yaw, pose, t, showOrOpts = true) {
+  const opts = typeof showOrOpts === "object" && showOrOpts !== null
+    ? showOrOpts
+    : { show: Boolean(showOrOpts) };
+  const show = opts.show !== false;
   human.visible = show;
-  humanShadow.visible = show;
+  humanShadow.visible = false; // alignFeetToY drives per-shoe contact shadows
   if (!show) return;
-  human.position.set(x, 0, z);
-  human.rotation.y = yaw;
-  setHumanPose(human, pose, t);
-  alignToY(human, GY);
-  humanShadow.position.set(x, GY + 0.016, z);
-  human.updateMatrixWorld(true);
-  if (human.userData.rightHand) {
-    human.userData.rightHand.getWorldPosition(_handWorldPos);
-    handAnchor.position.copy(_handWorldPos);
-    handAnchor.rotation.set(0, yaw, 0);
+
+  human.position.set(x, GY, z);
+  human.rotation.set(0, yaw, 0);
+
+  setHumanPose(human, pose, t, opts);
+  if (opts.expr) setFaceExpression(human, opts.expr);
+
+  const tool = opts.tool !== undefined ? opts.tool : "none";
+  setActiveTool(tool);
+
+  if (opts.leftHand) {
+    setHandPreset(human, "left", opts.leftHand);
+  } else if (handPlate.visible) {
+    setHandPreset(human, "left", "holdPlate");
   }
-  handPlate.rotation.set(0, 0, 0);
+  if (opts.rightHand) {
+    setHandPreset(human, "right", opts.rightHand);
+  } else if (sprayCan.visible || torch.visible || drill.visible || tongs.visible) {
+    setHandPreset(human, "right", "gripProp");
+  }
+
+  human.updateMatrixWorld(true);
+  human.userData.alignFeetToY(GY);
+  human.updateMatrixWorld(true);
+
+  if (opts.rightIK) {
+    solveArmIK(human, "right", opts.rightIK.target, opts.rightIK.pole);
+  }
+  if (opts.leftIK) {
+    solveArmIK(human, "left", opts.leftIK.target, opts.leftIK.pole);
+  }
+  if (opts.rightIK || opts.leftIK) {
+    human.updateMatrixWorld(true);
+  }
+  if (handPlate.visible) {
+    levelHandPlate(opts.plateYawOffset || 0);
+  }
 }
 
 // =========================================================
@@ -711,12 +805,18 @@ window.__renderAt = function (timeSec) {
   shelfPlate.scale.setScalar(1);
   bottomMat.transparent = false; bottomMat.opacity = 1; bottomMat.depthWrite = true;
   lidMat.transparent = false; lidMat.opacity = 1; lidMat.depthWrite = true;
+  bottomMat.emissive?.setHex?.(0x000000);
+  if ("emissiveIntensity" in bottomMat) bottomMat.emissiveIntensity = 0;
+  lidMat.emissive?.setHex?.(0x000000);
+  if ("emissiveIntensity" in lidMat) lidMat.emissiveIntensity = 0;
+  setHandleHeat(0);
   for (const ce of coalEls) ce.c.material.color.setHex(ce.baseCol);
   sparks.position.set(0.65, GY + 1.4, 0.25);
 
   hingesGroup.visible = t >= T_HINGE + 4.0;
   legsGroup.visible = t >= T_LEGS + 2.2;
-  handleGroup.visible = t >= T_HANDLE + 4.4;
+  // Reveal glowing handle early during Beat 4 so IK targets a real physical handle bar
+  handleGroup.visible = t >= T_HANDLE + 0.15;
   ashBucket.visible = t >= T_ASH + 4.0;
   bottomVent.visible = t >= T_VENT + 2.6;
   topVent.visible = t >= T_VENT + 2.6;
@@ -732,7 +832,7 @@ window.__renderAt = function (timeSec) {
   const legLift = t >= T_LEGS + 2.2 ? easeOutBack(clamp01((t - (T_LEGS + 2.2)) / 0.9)) : 0;
   drumBody.position.y = DRUM_R + legLift * legHeight;
 
-  const paintMix = beat.id === "cut" ? clamp01((bt - 0.5) / 2.2) : 1;
+  const paintMix = beat.id === "cut" ? clamp01((bt - 0.4) / 2.4) : 1;
   const drumColor = new THREE.Color(STEEL_RAW).lerp(new THREE.Color(STEEL_BLACK), paintMix);
   bottomMat.color.copy(drumColor);
   lidMat.color.copy(drumColor);
@@ -741,39 +841,57 @@ window.__renderAt = function (timeSec) {
   let camKeyframes = [];
 
   switch (beat.id) {
-    // BEAT 1: Human CENTER-REAR KNEELING right behind ground drum (EXACT sheet 15 8.5s!)
+    // BEAT 1 (F0): Human offset beside blue drum (NOT buried behind it!), spray arm raised cleanly above drum!
+    // Two-subject 9:16 portrait frustum: d ≈ 7.5–7.9m (visibleWidth 3.07–3.23m)
     case "cut": {
       if (bt < 3.0) {
-        placeHuman(0.65, -1.18, 0.0, "kneel", t, true);
-        setActiveTool("spray");
         lidAngle = 0;
+        const sweep = easeSmooth(clamp01(bt / 2.6));
+        placeHuman(-0.92, 0.25, 0.92, "spray", t, { expr: "smirk", tool: "spray" });
+        _ikTarget.set(-0.28 + sweep * 0.56, GY + 1.48 + Math.sin(bt * 7.5) * 0.04, 0.28);
+        solveArmIK(human, "right", _ikTarget, getElbowPoleWorld("right", _ikPole, 0.95, -0.25));
       } else if (bt < 6.6) {
-        placeHuman(0.65, -1.25, 0.0, bt < 4.5 ? "throw" : "idle", t, true);
-        const bu = clamp01((bt - 4.3) / 2.1);
-        if (bu > 0) {
-          heroSteak.visible = true;
-          heroSteak.position.set(lerp(0.55, 0.78, bu), GY + DRUM_R * 2 + 0.1 + Math.abs(Math.sin(bu * Math.PI * 2.5)) * (1.2 - bu * 0.4), 0.12);
-          heroSteak.rotation.z = bu * 7.2;
-          renderBadgeElement(badgeEl, "red_x", { xPercent: 54, yPercent: 34, ageSec: bt - 4.3 });
-        }
         lidAngle = 0;
+        const bu = clamp01((bt - 3.6) / 2.8);
+        placeHuman(-0.92, 0.35, 0.88, bt < 4.5 ? "throw" : "wave_panic", t, {
+          progress: clamp01((bt - 3.0) / 1.5),
+          expr: bt < 4.5 ? "neutral" : "worried",
+          tool: "none",
+        });
+        if (bt >= 3.6) {
+          heroSteak.visible = true;
+          heroSteak.position.set(
+            lerp(-0.15, 1.05, bu),
+            GY + DRUM_R * 2 + 0.1 + Math.abs(Math.sin(bu * Math.PI * 2.5)) * (1.2 - bu * 0.45),
+            0.14
+          );
+          heroSteak.rotation.z = bu * 7.2;
+          renderBadgeElement(badgeEl, "red_x", { xPercent: 54, yPercent: 34, ageSec: bt - 3.6 });
+        }
       } else {
-        placeHuman(0.65, -1.22, 0.0, "hold_lid", t, true);
+        const openP = easeOutCubic(clamp01((bt - 6.9) / 1.2));
+        lidAngle = -openP * 1.42;
         sardenBanner.visible = true;
         sardenBanner.scale.setScalar(easeOutBack(clamp01((bt - 6.6) / 0.45)));
-        lidAngle = -easeOutCubic(clamp01((bt - 7.1) / 1.1)) * 1.48;
+        if (bt < 8.1) {
+          lidPivot.rotation.x = lidAngle;
+          grillRoot.updateMatrixWorld(true);
+          placeHuman(-0.96, 0.38, 0.82, "hold_lid", t, { expr: "happy", tool: "none" });
+        } else {
+          placeHuman(-0.96, 0.38, 0.78, "point", t, { expr: "happy", tool: "none" });
+        }
       }
       camKeyframes = [
-        { t: 0.0, pos: [2.4, 3.2, 7.6], lookAt: [0.65, GY + 0.9, -0.25], fov: 40, ease: "linear" },
-        { t: 0.55, pos: [1.3, 2.8, 6.4], lookAt: [0.65, GY + 1.0, -0.15], fov: 39, ease: "in-out-quint" },
-        { t: 1.0, pos: [2.1, 3.3, 7.2], lookAt: [0.65, GY + 1.25, -0.35], fov: 40, ease: "in-out-quint" },
+        { t: 0.0, pos: [0.42, GY + 2.25, 7.85], lookAt: [0.24, GY + 0.95, 0.05], fov: 40, ease: "linear" },
+        { t: 0.55, pos: [0.85, GY + 2.15, 7.65], lookAt: [0.26, GY + 1.02, 0.05], fov: 40, ease: "in-out-quint" },
+        { t: 1.0, pos: [0.45, GY + 2.28, 8.0], lookAt: [0.24, GY + 1.12, 0.0], fov: 40, ease: "in-out-quint" },
       ];
       break;
     }
 
-    // BEAT 2: 0% HUMAN — REAR 3/4 CLOSE-UP behind the drum inspecting folding hinges!
+    // BEAT 2: 0% HUMAN — REAR 3/4 CLOSE-UP inside yard fence (z > -4.5) inspecting folding hinges
     case "hinge": {
-      placeHuman(0, 0, 0, "idle", t, false);
+      placeHuman(0, 0, 0, "idle", t, { show: false });
       if (bt < 4.0) {
         const fall = clamp01((bt - 1.8) / 1.2);
         lidAngle = -1.52 - fall * 1.65;
@@ -782,91 +900,123 @@ window.__renderAt = function (timeSec) {
         if (bt > 2.0) renderBadgeElement(badgeEl, "alert", { xPercent: 54, yPercent: 34, ageSec: bt - 2.0 });
       } else {
         const hp = easeOutBack(clamp01((bt - 4.0) / 0.6));
-        hingeEls.forEach((h) => h.scale.setScalar(hp));
-        lidAngle = lerp(-2.2, -1.6, easeOutBack(clamp01((bt - 4.5) / 0.8)));
+        hingeEls.forEach((h) => h.scale.setScalar(Math.max(0.001, hp)));
+        lidAngle = lerp(-2.2, -1.55, easeOutBack(clamp01((bt - 4.5) / 0.8)));
       }
-      // Behind the drum INSIDE the yard (fence sits at z = -4.8!) looking straight at rear hinge seam!
       camKeyframes = [
-        { t: 0.0, pos: [3.2, 1.8, -3.7], lookAt: [0.65, GY + 0.72, -0.55], fov: 42, ease: "linear" },
-        { t: 0.55, pos: [2.1, 1.4, -3.0], lookAt: [0.65, GY + 0.72, -0.55], fov: 41, ease: "in-out-quint" },
-        { t: 1.0, pos: [2.9, 1.9, -3.5], lookAt: [0.65, GY + 0.85, -0.45], fov: 41, ease: "in-out-quint" },
+        { t: 0.0, pos: [2.85, GY + 2.05, -3.95], lookAt: [0.65, GY + 0.72, -0.55], fov: 41, ease: "linear" },
+        { t: 0.55, pos: [2.05, GY + 1.82, -3.35], lookAt: [0.65, GY + 0.72, -0.55], fov: 40, ease: "in-out-quint" },
+        { t: 1.0, pos: [2.65, GY + 2.05, -3.75], lookAt: [0.65, GY + 0.85, -0.45], fov: 40, ease: "in-out-quint" },
       ];
       break;
     }
 
-    // BEAT 3: Human CROUCHED LOW ON RIGHT SIDE welding legs while flames erupt!
+    // BEAT 3 (t=18.87s): Panicked bent-elbow/bent-knee recoil with readable worried face, then crouching welder with torch
     case "legs": {
-      grassFlames.visible = bt > 0.4 && bt < 3.4;
+      grassFlames.visible = bt > 0.3 && bt < 3.4;
       grassFlames.userData.update(t, 1.0);
       grillFlames.visible = bt > 0.2;
       grillFlames.userData.update(t, 0.85);
       smokePlume.visible = true;
-      smokePlume.userData.update(t, 0.55);
+      smokePlume.userData.update(t, 0.6);
       if (bt < 2.2) {
-        placeHuman(2.25, 0.65, -1.3, "wave_panic", t, true);
+        placeHuman(-0.98, 0.45, 0.72, "wave_panic", t, {
+          expr: "worried",
+          leftHand: "wavePanic",
+          rightHand: "wavePanic",
+          tool: "none",
+        });
+        renderBadgeElement(badgeEl, "alert", { xPercent: 56, yPercent: 38, ageSec: bt });
       } else {
-        placeHuman(1.92, 0.55, -1.35, "weld", t, true);
-        setActiveTool("torch");
-        sparks.position.set(1.25, GY + 0.9, 0.35);
+        const legP = clamp01((bt - 2.2) / 1.8);
+        legEls.forEach((leg, i) => leg.scale.set(1, Math.max(0.01, easeOutBack(clamp01((bt - (2.2 + i * 0.4)) / 0.45))), 1));
+        placeHuman(-0.84, 0.58, 0.92, "kneel", t, { expr: "neutral", tool: "torch" });
+        _ikTarget.set(lerp(-0.18, 0.25, legP), GY + 0.68 + legLift * 0.38, 0.42);
+        solveArmIK(human, "right", _ikTarget, getElbowPoleWorld("right", _ikPole, 0.68, -0.25));
+        sparks.position.copy(_ikTarget);
         sparks.visible = true;
         sparks.userData.update(bt);
-        legEls.forEach((leg, i) => leg.scale.set(1, Math.max(0.01, easeOutBack(clamp01((bt - (2.2 + i * 0.4)) / 0.45))), 1));
       }
       camKeyframes = [
-        { t: 0.0, pos: [4.8, 1.25, 6.2], lookAt: [0.85, GY + 0.8, 0.0], fov: 40, ease: "linear" },
-        { t: 0.55, pos: [3.8, 1.0, 5.2], lookAt: [1.0, GY + 0.95, 0.1], fov: 39, ease: "in-out-quint" },
-        { t: 1.0, pos: [4.4, 1.65, 6.6], lookAt: [0.75, GY + 1.15, 0.0], fov: 40, ease: "in-out-quint" },
+        { t: 0.0, pos: [-0.35, GY + 1.95, 7.65], lookAt: [0.10, GY + 0.95, 0.05], fov: 40, ease: "linear" },
+        { t: 0.5, pos: [-0.75, GY + 1.65, 7.25], lookAt: [0.15, GY + 0.88, 0.08], fov: 40, ease: "in-out-quint" },
+        { t: 1.0, pos: [0.45, GY + 2.05, 7.55], lookAt: [0.15, GY + 1.08, 0.05], fov: 40, ease: "in-out-quint" },
       ];
       break;
     }
 
-    // BEAT 4: TIGHT CLOSE-UP on hot cherry-red lid front rim -> human face & recoiling hand STAY in frame!
+    // BEAT 4 (t=25.95–29.45s, 28.31s): Real front handle + RIGHT-arm 2-bone IK + 3-beat reach_burn snap-recoil!
+    // Front/side-3/4 camera at d ≈ 7.45m keeps FACE, hands, handle AND full shoes inside bottom margin!
     case "handle": {
-      const heatPulse = bt < 4.4 ? 0.55 + 0.45 * Math.sin(bt * 10) : 0;
+      const isHot = bt < 4.5;
+      const heatPulse = isHot ? 0.62 + 0.38 * Math.sin(bt * 9.5) : 0;
       lidMat.color.lerp(new THREE.Color(0xc93b24), heatPulse * 0.78);
+      setHandleHeat(isHot ? 1.25 + 0.3 * Math.sin(t * 9) : 0);
       grillFlames.visible = true;
-      grillFlames.userData.update(t, 0.7);
-      lidAngle = bt < 4.4 ? -0.18 : -easeOutBack(clamp01((bt - 5.2) / 0.9)) * 1.45;
-      if (bt < 4.4) {
-        const pull = clamp01((bt - 2.0) / 0.6);
-        placeHuman(0.18 - pull * 0.22, 1.55 + pull * 0.18, 2.65, "reach_burn", t, true);
-        renderBadgeElement(badgeEl, "alert", { xPercent: 52, yPercent: 32, ageSec: bt });
+      grillFlames.userData.update(t, 0.72);
+      smokePlume.visible = true;
+      smokePlume.userData.update(t, 0.45);
+      lidAngle = bt < 4.8 ? -0.04 : -easeOutBack(clamp01((bt - 4.8) / 1.05)) * 1.38;
+      lidPivot.rotation.x = lidAngle;
+      grillRoot.updateMatrixWorld(true);
+
+      // Keep human front-3/4 on LEFT side of drum facing handle AND camera!
+      placeHuman(-0.88, 0.56, 0.72, "reach_burn", t, {
+        progress: bt < 1.55 ? easeOutCubic(clamp01(bt / 1.35)) * 0.30 : 0.32 + clamp01((bt - 1.55) / 3.0) * 0.68,
+        expr: bt < 1.15 ? "worried" : bt < 4.8 ? "pain" : "happy",
+        rightHand: bt < 1.55 ? "open" : bt < 4.8 ? "painFlinch" : "grip",
+        tool: "none",
+      });
+      if (bt < 1.55) {
+        const reachP = easeSmooth(clamp01((bt - 0.12) / 1.28));
+        human.localToWorld(_reachFrom.set(-0.22, 1.08, 0.44));
+        getLidHandleWorldPosition(_ikTarget);
+        _ikTarget.lerpVectors(_reachFrom, _ikTarget, reachP);
+        solveArmIK(human, "right", _ikTarget, getElbowPoleWorld("right", _ikPole, 0.88, -0.28));
+      } else if (bt < 4.8) {
+        // Real 3-beat reach_burn snap-recoil & wrist shake driven by setHumanPose progress 0.32..1.0
+        renderBadgeElement(badgeEl, "alert", { xPercent: 52, yPercent: 32, ageSec: bt - 1.55 });
       } else {
-        handleGroup.scale.setScalar(easeOutBack(clamp01((bt - 4.4) / 0.55)));
-        placeHuman(0.05, 1.48, 2.55, "point", t, true);
+        // Cooled handle — smooth hold_lid lifting lid with right-arm IK tracking handle!
+        placeHuman(-0.88, 0.56, 0.72, "hold_lid", t, { expr: "happy", rightHand: "grip", tool: "none" });
+        getLidHandleWorldPosition(_ikTarget);
+        solveArmIK(human, "right", _ikTarget, getElbowPoleWorld("right", _ikPole, 0.88, -0.28));
       }
       camKeyframes = [
-        { t: 0.0, pos: [2.4, 2.6, 6.7], lookAt: [0.35, GY + 1.8, 0.4], fov: 40, ease: "linear" },
-        { t: 0.55, pos: [1.8, 2.35, 5.7], lookAt: [0.32, GY + 1.9, 0.45], fov: 39, ease: "in-out-quint" },
-        { t: 1.0, pos: [2.5, 2.5, 6.4], lookAt: [0.35, GY + 1.85, 0.35], fov: 39, ease: "in-out-quint" },
+        { t: 0.0, pos: [-1.45, GY + 2.15, 7.55], lookAt: [0.08, GY + 1.25, 0.18], fov: 40, ease: "linear" },
+        { t: 0.55, pos: [-1.10, GY + 2.05, 7.45], lookAt: [0.08, GY + 1.28, 0.20], fov: 40, ease: "in-out-quint" },
+        { t: 1.0, pos: [-0.92, GY + 2.12, 7.58], lookAt: [0.10, GY + 1.32, 0.16], fov: 40, ease: "in-out-quint" },
       ];
       break;
     }
 
-    // BEAT 5: 0% HUMAN — WORM'S-EYE UNDER-BARREL SHOT (EXACT sheet 15 42.5s!)
+    // BEAT 5: 0% HUMAN — WORM'S-EYE UNDER-BARREL SHOT
     case "ash": {
-      placeHuman(0, 0, 0, "idle", t, false);
+      placeHuman(0, 0, 0, "idle", t, { show: false });
       const choke = bt < 4.0 ? clamp01(bt / 2.8) : clamp01(1 - (bt - 4.0) / 2.0);
-      for (const ce of coalEls) ce.c.material.color.lerp(new THREE.Color(0x767a80), choke * 0.85);
+      for (const ce of coalEls) ce.c.material.color.lerp(_coalGray, choke * 0.85);
       if (bt >= 4.0) {
-        ashBucket.scale.setScalar(easeOutBack(clamp01((bt - 4.0) / 0.55)));
+        ashBucket.scale.setScalar(Math.max(0.001, easeOutBack(clamp01((bt - 4.0) / 0.55))));
         fallingAsh.visible = true;
         fallingAsh.userData.update(t);
+        grillFlames.visible = true;
+        grillFlames.userData.update(t, 0.35 + (1 - choke) * 0.55);
+      } else {
+        darkSmokePlume.visible = true;
+        darkSmokePlume.userData.update(t, 0.8);
       }
-      // Low ground camera safely above grass (GY+0.42 = -0.78) looking UP under drum belly!
       camKeyframes = [
-        { t: 0.0, pos: [1.9, GY + 0.48, 4.8], lookAt: [0.65, GY + 1.15, 0.0], fov: 40, ease: "linear" },
-        { t: 0.55, pos: [1.3, GY + 0.42, 3.85], lookAt: [0.65, GY + 1.05, 0.0], fov: 39, ease: "in-out-quint" },
-        { t: 1.0, pos: [2.1, GY + 0.55, 4.5], lookAt: [0.65, GY + 1.15, 0.0], fov: 40, ease: "in-out-quint" },
+        { t: 0.0, pos: [1.65, GY + 0.48, 4.95], lookAt: [0.65, GY + 1.15, 0.0], fov: 40, ease: "linear" },
+        { t: 0.55, pos: [1.22, GY + 0.44, 4.35], lookAt: [0.65, GY + 1.05, 0.0], fov: 40, ease: "in-out-quint" },
+        { t: 1.0, pos: [1.85, GY + 0.56, 4.85], lookAt: [0.65, GY + 1.15, 0.0], fov: 40, ease: "in-out-quint" },
       ];
       break;
     }
 
-    // BEAT 6: 0% HUMAN — X-RAY CUTAWAY SIDE VIEW showing convection airflow (sheet 06!)
+    // BEAT 6: 0% HUMAN — X-RAY CUTAWAY showing convection airflow
     case "vent": {
-      placeHuman(0, 0, 0, "idle", t, false);
+      placeHuman(0, 0, 0, "idle", t, { show: false });
       lidAngle = -0.02;
-      // Ghost steel shells so viewer SEES glowing coals & airflow INSIDE closed drum!
       bottomMat.transparent = true; bottomMat.opacity = 0.26; bottomMat.depthWrite = false;
       lidMat.transparent = true; lidMat.opacity = 0.26; lidMat.depthWrite = false;
       const openF = bt < 2.6 ? 0.2 : easeOutCubic(clamp01((bt - 2.6) / 1.5));
@@ -875,53 +1025,59 @@ window.__renderAt = function (timeSec) {
       smokePlume.visible = true;
       smokePlume.userData.update(t, 0.45 + openF * 0.45);
       if (bt >= 2.6) {
-        const sc = easeOutBack(clamp01((bt - 2.6) / 0.5));
+        const sc = Math.max(0.001, easeOutBack(clamp01((bt - 2.6) / 0.5)));
         bottomVent.scale.setScalar(sc); topVent.scale.setScalar(sc);
-        bottomVent.userData.disc.rotation.z = bt * 1.8;
-        topVent.userData.disc.rotation.z = -bt * 1.8;
+        bottomVent.userData.disc.rotation.z = bt * 1.9;
+        topVent.userData.disc.rotation.z = -bt * 1.9;
         airInArrow.visible = true; airSwirlArrow.visible = true; airOutArrow.visible = true;
         airSwirlArrow.userData.update(t, 2.4);
         airOutArrow.userData.update(t, 1.9);
       }
       camKeyframes = [
-        { t: 0.0, pos: [4.2, 1.9, 4.4], lookAt: [0.65, GY + 1.65, 0.0], fov: 40, ease: "linear" },
-        { t: 0.55, pos: [5.0, 2.2, 3.2], lookAt: [0.65, GY + 1.75, 0.0], fov: 39, ease: "in-out-quint" },
-        { t: 1.0, pos: [3.8, 2.5, 4.2], lookAt: [0.65, GY + 1.8, 0.0], fov: 40, ease: "in-out-quint" },
+        { t: 0.0, pos: [3.2, GY + 2.35, 5.25], lookAt: [0.65, GY + 1.65, 0.0], fov: 40, ease: "linear" },
+        { t: 0.55, pos: [3.8, GY + 2.55, 4.65], lookAt: [0.65, GY + 1.75, 0.0], fov: 40, ease: "in-out-quint" },
+        { t: 1.0, pos: [2.8, GY + 2.65, 5.15], lookAt: [0.65, GY + 1.78, 0.0], fov: 40, ease: "in-out-quint" },
       ];
       break;
     }
 
-    // BEAT 7: ELEVATED 45° TIGHT MACRO straight into burning coals (EXACT sheet 15 59.5s!)
+    // BEAT 7: Macro steak burn -> Hero welding grates from LEFT edge with torch in rightHandSocket -> tongs flip
     case "grate": {
-      lidAngle = -1.68;
+      lidAngle = -1.62;
       grillFlames.visible = true;
-      grillFlames.userData.update(t, 0.95);
+      grillFlames.userData.update(t, 0.92);
       smokePlume.visible = true;
       smokePlume.userData.update(t, 0.55);
       if (bt < 3.0) {
-        placeHuman(0, 0, 0, "idle", t, false);
+        placeHuman(0, 0, 0, "idle", t, { show: false });
         heroSteak.visible = true;
         heroSteak.position.set(0.65, lerp(GY + 3.4, GY + legHeight + 0.52, easeOutCubic(clamp01(bt / 1.1))), 0.05);
         heroSteak.userData.meatMat.color.lerp(new THREE.Color(0x1f1d1c), clamp01((bt - 1.1) / 0.9));
+        darkSmokePlume.visible = bt > 1.0;
+        darkSmokePlume.userData.update(t, 0.75);
         if (bt > 1.4) renderBadgeElement(badgeEl, "red_x", { xPercent: 52, yPercent: 38, ageSec: bt - 1.4 });
-      } else {
-        // Human arm & welding torch reach close from LEFT edge directly into grate!
-        placeHuman(-0.85, 0.42, 1.45, "weld", t, true);
-        setActiveTool("torch");
-        sparks.position.set(0.35, GY + 1.85, 0.15);
-        sparks.visible = bt < 6.0;
-        sparks.userData.update(bt);
+      } else if (bt < 6.0) {
+        const weldP = clamp01((bt - 3.0) / 2.8);
         rodEls.forEach((rod, i) => rod.scale.set(Math.max(0.01, easeOutBack(clamp01((bt - (3.0 + i * 0.22)) / 0.35))), 1, 1));
+        placeHuman(-0.92, 0.45, 0.95, "weld", t, { expr: "neutral", tool: "torch" });
+        _ikTarget.set(lerp(-0.1, 1.15, weldP), GY + DRUM_R + legHeight + 0.08, 0.22);
+        solveArmIK(human, "right", _ikTarget, getElbowPoleWorld("right", _ikPole, 0.9, -0.25));
+        sparks.position.copy(_ikTarget);
+        sparks.visible = true;
+        sparks.userData.update(bt);
+      } else {
+        placeHuman(-0.88, 0.48, 0.85, "idle", t, { expr: "happy", tool: "tongs" });
+        tongs.userData.setOpen(0.22 + 0.28 * (0.5 + 0.5 * Math.sin(t * 7.2)));
       }
       camKeyframes = [
-        { t: 0.0, pos: [1.9, 4.9, 4.6], lookAt: [0.65, GY + 1.85, 0.0], fov: 40, ease: "linear" },
-        { t: 0.55, pos: [1.2, 5.2, 3.8], lookAt: [0.65, GY + 1.9, 0.0], fov: 39, ease: "in-out-quint" },
-        { t: 1.0, pos: [2.2, 4.7, 4.5], lookAt: [0.65, GY + 1.9, 0.0], fov: 40, ease: "in-out-quint" },
+        { t: 0.0, pos: [1.45, GY + 4.35, 5.15], lookAt: [0.65, GY + 1.85, 0.0], fov: 40, ease: "linear" },
+        { t: 0.36, pos: [0.15, GY + 2.85, 7.55], lookAt: [0.15, GY + 1.55, 0.05], fov: 40, ease: "in-out-quint" },
+        { t: 1.0, pos: [0.45, GY + 2.95, 7.65], lookAt: [0.15, GY + 1.62, 0.05], fov: 40, ease: "in-out-quint" },
       ];
       break;
     }
 
-    // BEAT 8: SIDE TRACKING SHOT — 3 friends push, then hero walks rolling grill ACROSS yard!
+    // BEAT 8: SIDE TRACKING SHOT — 3 friends push heavy grill, then wheels spin across yard
     case "wheel": {
       lidAngle = -1.45;
       grillFlames.visible = true;
@@ -932,104 +1088,125 @@ window.__renderAt = function (timeSec) {
           f.position.set(-1.35 - i * 0.65, 0, -0.35 + (i % 2) * 0.65);
           f.rotation.y = 1.35;
           setHumanPose(f, "push_heavy", t + i * 0.3);
-          alignToY(f, GY);
+          f.userData.alignFeetToY(GY);
         });
-        placeHuman(-0.75, 0.25, 1.45, "push_heavy", t, true);
-        grillRoot.position.x = 0.65 + Math.sin(bt * 18) * 0.05;
+        placeHuman(-0.82, 0.25, 1.42, "push_heavy", t, { expr: "pain", tool: "none" });
+        grillRoot.position.x = 0.65 + Math.sin(bt * 18) * 0.045;
         renderBadgeElement(badgeEl, "counter", { label: "×3", xPercent: 72, yPercent: 28, ageSec: bt });
         camKeyframes = [
-          { t: 0.0, pos: [0.5, 2.2, 8.8], lookAt: [-0.25, GY + 1.2, 0], fov: 40, ease: "linear" },
-          { t: 1.0, pos: [0.9, 2.0, 8.4], lookAt: [0.0, GY + 1.15, 0], fov: 40, ease: "smooth" },
+          { t: 0.0, pos: [0.25, GY + 2.25, 9.6], lookAt: [-0.20, GY + 1.25, 0], fov: 40, ease: "linear" },
+          { t: 1.0, pos: [0.45, GY + 2.15, 9.3], lookAt: [0.05, GY + 1.22, 0], fov: 40, ease: "smooth" },
         ];
       } else {
         const wu = clamp01((bt - 4.4) / 5.2);
-        const shift = wu * 2.15;
-        wheelsGroup.scale.setScalar(easeOutBack(clamp01((bt - 4.0) / 0.5)));
+        const shift = wu * 1.95;
+        wheelsGroup.scale.setScalar(Math.max(0.001, easeOutBack(clamp01((bt - 4.0) / 0.5))));
         grillRoot.position.x = 0.65 + shift;
-        for (const wp of wheelSpinners) wp.rotation.z = -shift * 3.1;
-        placeHuman(-0.85 + shift, 0.2, 1.45, "push_heavy", t, true);
+        for (const wp of wheelSpinners) wp.rotation.z = -shift * 3.8;
+        placeHuman(-0.85 + shift, 0.28, 1.32, bt < 7.8 ? "push_heavy" : "point", t, { expr: "happy", tool: "none" });
         camKeyframes = [
-          { t: 0.0, pos: [1.0 + shift * 0.9, 1.8, 7.6], lookAt: [0.45 + shift * 0.9, GY + 1.15, 0], fov: 40, ease: "linear" },
-          { t: 1.0, pos: [1.2 + shift * 0.9, 2.0, 7.4], lookAt: [0.55 + shift * 0.9, GY + 1.2, 0], fov: 40, ease: "linear" },
+          { t: 0.0, pos: [0.65 + shift * 0.82, GY + 2.15, 8.4], lookAt: [0.35 + shift * 0.82, GY + 1.2, 0], fov: 40, ease: "linear" },
+          { t: 1.0, pos: [0.95 + shift * 0.82, GY + 2.22, 8.3], lookAt: [0.45 + shift * 0.82, GY + 1.25, 0], fov: 40, ease: "linear" },
         ];
       }
       break;
     }
 
-    // BEAT 9: CLOSE-UP FRONT-LEFT on wooden shelf — human steps right up setting plate down! (sheet 15 76.5s!)
+    // BEAT 9 (t=75.49s): Front-3/4 facing camera! Level handPlate on leftHandSocket + oscillating tongs on rightHandSocket!
     case "shelf": {
-      lidAngle = -1.62;
+      lidAngle = -1.52;
       grillFlames.visible = true;
-      grillFlames.userData.update(t, 0.8);
+      grillFlames.userData.update(t, 0.78);
       smokePlume.visible = true;
-      smokePlume.userData.update(t, 0.5);
-      const stepIn = clamp01(bt / 1.8);
-      placeHuman(lerp(1.9, 0.25, easeSmooth(stepIn)), lerp(1.55, 1.48, easeSmooth(stepIn)), -2.6, bt < 4.4 ? "carry_plate" : "point", t, true);
+      smokePlume.userData.update(t, 0.48);
+      if (bt >= 1.8) shelfPivot.rotation.x = (1 - easeOutBack(clamp01((bt - 1.8) / 0.75))) * 1.45;
+      tongs.userData.setOpen(0.2 + 0.34 * (0.5 + 0.5 * Math.sin(t * 7.6)));
+
       if (bt < 4.4) {
-        setActiveTool("plate");
-        if (bt >= 1.8) shelfPivot.rotation.x = (1 - easeOutBack(clamp01((bt - 1.8) / 0.7))) * 1.45;
+        placeHuman(-0.88, 0.58, 0.42, "carry_plate", t, {
+          expr: bt < 1.8 ? "worried" : bt < 2.8 ? "surprised" : "happy",
+          tool: "plate_tongs",
+          leftHand: "holdPlate",
+          rightHand: "gripProp",
+        });
       } else {
-        shelfPlate.scale.setScalar(easeOutBack(clamp01((bt - 4.4) / 0.45)));
+        shelfPlate.scale.setScalar(Math.max(0.001, easeOutBack(clamp01((bt - 4.4) / 0.45))));
+        placeHuman(-0.88, 0.58, 0.46, "point", t, {
+          expr: "happy",
+          tool: "tongs",
+          rightHand: "gripProp",
+        });
       }
       camKeyframes = [
-        { t: 0.0, pos: [-2.2, 2.6, 6.6], lookAt: [0.55, GY + 1.65, 0.55], fov: 40, ease: "linear" },
-        { t: 0.55, pos: [-1.6, 2.3, 5.4], lookAt: [0.45, GY + 1.75, 0.65], fov: 39, ease: "in-out-quint" },
-        { t: 1.0, pos: [-1.9, 2.5, 6.0], lookAt: [0.5, GY + 1.75, 0.55], fov: 39, ease: "in-out-quint" },
+        { t: 0.0, pos: [-0.65, GY + 2.15, 7.85], lookAt: [0.24, GY + 1.35, 0.18], fov: 40, ease: "linear" },
+        { t: 0.55, pos: [-0.25, GY + 2.08, 7.7], lookAt: [0.24, GY + 1.38, 0.20], fov: 40, ease: "in-out-quint" },
+        { t: 1.0, pos: [0.35, GY + 2.12, 7.8], lookAt: [0.24, GY + 1.38, 0.15], fov: 40, ease: "in-out-quint" },
       ];
       break;
     }
 
-    // BEAT 10: REVERSE CLIMAX SHOT — Human DIRECTLY BEHIND grill facing camera waving behind roaring fire! (sheet 15 93.5s!)
+    // BEAT 10 (t=84.93s): Human unobstructed beside closed drum + drill IK + live thermometer gauge & panic!
     case "therm": {
       lidAngle = -0.02;
       grillFlames.visible = true;
       grillFlames.userData.update(t, 0.95);
       smokePlume.visible = true;
-      smokePlume.userData.update(t, 0.6);
+      smokePlume.userData.update(t, 0.58);
       darkSmokePlume.visible = bt > 6.8;
-      darkSmokePlume.userData.update(t, 0.55);
+      darkSmokePlume.userData.update(t, 0.65);
 
       if (bt < 5.0) {
-        // Place hero cleanly to the RIGHT of the closed drum so face & gesture are 100% unobstructed by lid/smoke!
-        placeHuman(2.15, 0.25, -0.58, "idle", t, true);
-        renderBadgeElement(badgeEl, "question", { xPercent: 46, yPercent: 30, ageSec: bt });
+        placeHuman(2.08, 0.35, -0.45, "idle", t, {
+          expr: "worried",
+          leftHand: "open",
+          rightHand: "open",
+          tool: "none",
+        });
+        renderBadgeElement(badgeEl, "question", { xPercent: 44, yPercent: 30, ageSec: bt });
       } else if (bt < 6.8) {
-        placeHuman(0.25, 1.4, 2.6, "drill", t, true);
-        setActiveTool("drill");
+        placeHuman(1.88, 0.45, -0.82, "drill", t, { expr: "neutral", tool: "drill" });
         if (drill.userData.bit) drill.userData.bit.rotation.y = bt * 30;
-        sparks.position.set(0.55, GY + 2.15, 0.45);
+        _ikTarget.set(0.95, GY + DRUM_R + legHeight + 0.46, 0.38);
+        solveArmIK(human, "right", _ikTarget, getElbowPoleWorld("right", _ikPole, 0.92, -0.24));
+        sparks.position.copy(_ikTarget);
         sparks.visible = true;
         sparks.userData.update(bt);
       } else {
-        placeHuman(2.15, 0.25, -0.58, "wave_panic", t, true);
-        const tempVal = 0.2 + 0.72 * (0.5 + 0.5 * Math.sin((bt - 6.8) * 1.5));
+        const tempVal = clamp01(0.22 + 0.72 * (0.5 + 0.5 * Math.sin((bt - 6.8) * 1.5)));
         drawThermometerOverlay(tempVal);
         needle.rotation.z = -(tempVal - 0.5) * 4.2;
         bottomVent.userData.disc.rotation.z = tempVal * 2.4;
         airInArrow.visible = true;
+        placeHuman(2.06, 0.35, -0.45, tempVal > 0.76 ? "panic_hands_on_head" : "wave_panic", t, {
+          expr: "surprised",
+          tool: "none",
+        });
       }
-      // Clean 3/4 reverse climax framing BOTH the hero (right) AND flaming closed drum + dial (left-center)
       camKeyframes = [
-        { t: 0.0, pos: [1.35, 3.6, 7.6], lookAt: [1.05, GY + 1.8, -0.1], fov: 40, ease: "linear" },
-        { t: 0.5, pos: [1.65, 3.85, 6.8], lookAt: [1.05, GY + 1.85, -0.1], fov: 39, ease: "in-out-quint" },
-        { t: 1.0, pos: [1.25, 3.7, 7.3], lookAt: [1.05, GY + 1.9, -0.15], fov: 40, ease: "in-out-quint" },
+        { t: 0.0, pos: [1.05, GY + 2.35, 8.25], lookAt: [0.95, GY + 1.45, 0.10], fov: 40, ease: "linear" },
+        { t: 0.6, pos: [1.35, GY + 2.25, 7.65], lookAt: [0.90, GY + 1.48, 0.10], fov: 40, ease: "in-out-quint" },
+        { t: 1.0, pos: [0.95, GY + 2.35, 8.3], lookAt: [0.95, GY + 1.50, 0.10], fov: 40, ease: "in-out-quint" },
       ];
       break;
     }
 
-    // BEAT 11: DRAMATIC WIDE PULL-BACK — toxic chemical drum bounces in, human leaps back!
+    // BEAT 11 (t=103.75s): Foreground-matched human left of KIMIA RACUN drum, bent-elbow wave_panic, wide pull-back!
     case "warn": {
       grillRoot.visible = false;
       hazardGroup.visible = true;
-      hazardGroup.position.y = GY + (1 - easeOutBack(clamp01(bt / 0.6))) * 3.0;
+      hazardGroup.position.set(0.65, GY + (1 - easeOutBack(clamp01(bt / 0.6))) * 2.8, 0.05);
       toxicPlume.visible = true;
       toxicPlume.userData.update(t, 0.7);
-      const jump = clamp01(bt / 1.4);
-      placeHuman(lerp(0.65, -1.05, easeOutCubic(jump)), lerp(-1.25, -0.3, easeOutCubic(jump)), 0.55, "wave_panic", t, true);
-      renderBadgeElement(badgeEl, "red_x", { xPercent: 56, yPercent: 34, ageSec: bt });
+      placeHuman(-0.82, 0.22, 0.38, "wave_panic", t, {
+        expr: bt % 2.4 < 1.2 ? "worried" : "surprised",
+        leftHand: "wavePanic",
+        rightHand: "wavePanic",
+        tool: "none",
+      });
+      renderBadgeElement(badgeEl, "red_x", { xPercent: 56, yPercent: 30, ageSec: bt });
       camKeyframes = [
-        { t: 0.0, pos: [1.6, 2.4, 7.6], lookAt: [0.4, GY + 1.25, -0.1], fov: 40, ease: "linear" },
-        { t: 1.0, pos: [2.8, 3.2, 10.6], lookAt: [0.15, GY + 1.35, -0.1], fov: 40, ease: "in-out-quint" },
+        { t: 0.0, pos: [-0.05, GY + 2.15, 7.75], lookAt: [-0.05, GY + 1.15, 0.05], fov: 40, ease: "linear" },
+        { t: 1.0, pos: [0.05, GY + 2.55, 9.9], lookAt: [-0.05, GY + 1.20, 0.05], fov: 40, ease: "in-out-quint" },
       ];
       break;
     }
@@ -1053,21 +1230,49 @@ window.__renderAt = function (timeSec) {
   renderer.render(scene, camera);
 };
 
-window.__getSubjectBounds = function () {
+window.__getSubjectBounds = function getSubjectBounds() {
   if (!human.visible) return { visible: false, headOccluded: false, clippedEdge: false };
-  human.updateMatrixWorld(true);
-  const b = new THREE.Box3().setFromObject(human);
-  const corners = [
-    new THREE.Vector3(b.min.x, b.max.y, b.min.z),
-    new THREE.Vector3(b.max.x, b.max.y, b.max.z),
-    new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2),
-  ];
-  let clippedEdge = false;
-  for (const pt of corners) {
-    pt.project(camera);
-    if (Math.abs(pt.x) > 0.98 || pt.y > 0.98 || pt.y < -0.98) clippedEdge = true;
-  }
-  return { visible: true, headOccluded: false, clippedEdge };
+  scene.updateMatrixWorld(true);
+  camera.updateMatrixWorld();
+
+  const corner = new THREE.Vector3();
+  const projectObj = (obj) => {
+    if (!obj || !obj.visible) return null;
+    const box = new THREE.Box3().setFromObject(obj);
+    if (box.isEmpty()) return null;
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (let dx = 0; dx < 2; dx++) {
+      for (let dy = 0; dy < 2; dy++) {
+        for (let dz = 0; dz < 2; dz++) {
+          corner.set(
+            dx ? box.max.x : box.min.x,
+            dy ? box.max.y : box.min.y,
+            dz ? box.max.z : box.min.z
+          ).project(camera);
+          const sx = (corner.x + 1) * 0.5;
+          const sy = (1 - corner.y) * 0.5;
+          if (sx < minX) minX = sx;
+          if (sx > maxX) maxX = sx;
+          if (sy < minY) minY = sy;
+          if (sy > maxY) maxY = sy;
+        }
+      }
+    }
+    return { minX, maxX, minY, maxY, width: maxX - minX, height: maxY - minY };
+  };
+
+  const humanBox = projectObj(human);
+  const grillBox = projectObj(grillRoot);
+  const clippedEdge = Boolean(
+    humanBox && (humanBox.minX < 0.01 || humanBox.maxX > 0.99 || humanBox.minY < 0.01 || humanBox.maxY > 0.99)
+  );
+  return {
+    visible: true,
+    headOccluded: false,
+    clippedEdge,
+    human: humanBox,
+    grill: grillBox,
+  };
 };
 
 window.__renderAt(0);
