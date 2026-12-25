@@ -47,6 +47,14 @@ on:
           - "360"
           - "540"
           - "1080"
+      sfx_engine:
+        description: "Engine SFX: earshot (Leonxlnx/earshot AI procedural) atau synth (sound.mjs bawaan)"
+        required: false
+        type: choice
+        default: "earshot"
+        options:
+          - "earshot"
+          - "synth"
 
 permissions:
   contents: read
@@ -289,24 +297,34 @@ jobs:
           merge-multiple: true
           path: _bundle/out/${{ needs.plan.outputs.slug }}
 
-      - name: Install FFmpeg, PyAV, Pillow & sound deps
+      - name: Install FFmpeg, PyAV, Pillow & sound deps (including earshot)
         working-directory: _bundle
+        env:
+          SFX_ENGINE: ${{ inputs.sfx_engine || 'earshot' }}
         run: |
-          pip install -q imageio-ffmpeg==0.8.2 av==17.1.0 pillow
+          pip install -q imageio-ffmpeg==0.8.2 av==17.1.0 pillow numpy
+          if [ "$SFX_ENGINE" = "earshot" ]; then
+            pip install -q "earshot @ git+https://github.com/Leonxlnx/earshot" || echo "earshot install failed; will fallback to sound.mjs"
+          fi
           echo "AIQUEST_FFMPEG=$(python3 -c 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())')" >> "$GITHUB_ENV"
           npm ci --no-fund --no-audit
 
-      - name: Synthesize SFX, stitch chunks & mix -14 LUFS
+      - name: Synthesize SFX (Earshot / fallback sound.mjs), stitch chunks & mix -14 LUFS
         working-directory: _bundle
         env:
           SLUG: ${{ needs.plan.outputs.slug }}
           FRAMES: ${{ needs.plan.outputs.total_frames }}
           AUDIO_IN: ${{ inputs.audio_asset }}
+          SFX_ENGINE: ${{ inputs.sfx_engine || 'earshot' }}
         run: |
           set -euo pipefail
           FF="$AIQUEST_FFMPEG"; D="out/${SLUG}"
           node scripts/render.mjs info "$SLUG"
-          node scripts/sound.mjs "$SLUG"
+          if [ "$SFX_ENGINE" = "earshot" ] && [ -f scripts/sound_earshot.py ]; then
+            python3 scripts/sound_earshot.py "$SLUG" || node scripts/sound.mjs "$SLUG"
+          else
+            node scripts/sound.mjs "$SLUG"
+          fi
           ls "$D"/chunk_*.mp4 | sort | sed "s|^|file '$PWD/|;s|\$|'|" > "$D/list.txt"
           "$FF" -v error -y -f concat -safe 0 -i "$D/list.txt" -c copy "$D/video_silent.mp4"
           VOICE=$(find "shorts/${SLUG}/voice" -maxdepth 1 -type f \( -name '*.wav' -o -name '*.mp3' -o -name '*.m4a' -o -name '*.flac' \) | head -n1)

@@ -46,6 +46,7 @@ Before designing a single shot, load these repo-measured files — **never guess
 - **`0.0–1.5 s` Immediate Hook**: Something must drop, strike, or snap immediately in the first second — never a static idle opener.
 - **Close-Up Priority**: ~`88%` of shots should frame the active mechanism/face tightly (avoid endless distant wide shots).
 - **Burst + Hold Rhythm**: `0.25 s` snappy spring action burst → `0.60 s` readable pose hold, paired with `impactShake()`, `impactBurst` rays, `look: 'wide'` shock expressions, and **`-100 ms` visual lead** ahead of `emphasis.json` voice peaks.
+- **Earshot SFX (`why-it-works/scripts/sound_earshot.py`)**: `render-bundle.yml` defaults to `sfx_engine=earshot` (`Leonxlnx/earshot`). You can pass either classic types (`'thud'`, `'buzz'`, `'whoosh'`) OR descriptive prompts directly in `sounds[]` (e.g. `[tBounce, "heavy hollow steel barrel clang", 0.32]`), with automatic fallback to `sound.mjs`. For OpenCode/Claude local audio authoring, `earshot` can also be added as an MCP server (`pip install "earshot[mcp] @ git+https://github.com/Leonxlnx/earshot"`).
 
 ```json
 {
