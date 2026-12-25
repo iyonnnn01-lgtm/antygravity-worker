@@ -372,9 +372,11 @@ export function build(world, story) {
   const smokePlume = createSmokePlume(world, 0xf4f2ee, 6)
 
   // =========================================================
-  // REAL 2-BONE IK CHARACTERS (person.js)
+  // REAL 2-BONE IK CHARACTERS (person.js) + Shock Face Variant
   // =========================================================
   const hero = person(world, {shirt: '#d94d3b', pants: '#355c96', hair: '#5a3d2b', skin: '#f1c8a0', look: 'open'})
+  const heroShock = person(world, {shirt: '#d94d3b', pants: '#355c96', hair: '#5a3d2b', skin: '#f1c8a0', look: 'wide'})
+  heroShock.root.visible = false
   const heroShadow = contact(world, 0.42, [0, 0, 0], 0.24)
   const buddy1 = person(world, {shirt: '#3f8c66', pants: '#4f5663', hair: '#2c2623', skin: '#e8b992'})
   const buddy2 = person(world, {shirt: '#d49a3a', pants: '#465266', hair: '#734a31', skin: '#f1c8a0'})
@@ -383,12 +385,25 @@ export function build(world, story) {
   const torch = group(hero.hand('R'), [0, 0.12, 0])
   rod(torch, [0, -0.05, 0], [0, 0.14, 0], 0.025, 0x3f4754)
   rod(torch, [0, 0.14, 0], [0.1, 0.2, 0], 0.018, 0xd8a845)
-  const sparkBall = solid(torch, new T.IcosahedronGeometry(0.08, 0), new T.MeshBasicMaterial({color: 0xffe45c}), [0.13, 0.22, 0], false)
+  const sparkBall = solid(torch, new T.IcosahedronGeometry(0.11, 0), new T.MeshBasicMaterial({color: 0xffe45c}), [0.13, 0.22, 0], false)
   sparkBall.layers.set(1)
 
   const drill = group(hero.hand('R'), [0, 0.08, 0])
   box(drill, [0.14, 0.18, 0.09], 0x2c6db5, [0.02, 0.04, 0])
   rod(drill, [0.09, 0.08, 0], [0.24, 0.08, 0], 0.014, 0xd5dce4)
+
+  // Impact flash ring (triggers visibly on steak bounce, blister, & hazard drop!)
+  const impactRing = solid(world, new T.RingGeometry(0.12, 0.34, 18), new T.MeshBasicMaterial({color: 0xffe14d, side: T.DoubleSide}), [0, 1.1, 0], false)
+  impactRing.layers.set(1)
+  impactRing.visible = false
+
+  // Damped impact shake helper (zero randomness — 100% deterministic!)
+  function impactShake(t, tHit, amp = 0.09, dur = 0.38) {
+    const dt = t - tHit
+    if (dt < 0 || dt > dur) return [0, 0]
+    const decay = Math.exp(-9.0 * dt) * amp
+    return [Math.sin(dt * 72) * decay, Math.cos(dt * 88) * decay * 0.8]
+  }
 
   // Sound list (respects noisy SFX cap: max 6 whoosh/sweep spaced >=3s apart!)
   const sounds = [
@@ -441,20 +456,26 @@ export function build(world, story) {
       for (const c of clouds) c.cg.position.x = c.x0 + Math.sin(t * 0.12) * 1.1
 
       // Default resets
-      grill.visible = true; grillShadow.visible = true
-      hazard.visible = false; hazardShadow.visible = false
-      hero.root.visible = true; heroShadow.visible = true
+      grill.visible = true; grillShadow.visible = true; grill.scale.set(1, 1, 1)
+      hazard.visible = false; hazardShadow.visible = false; hazard.scale.set(1, 1, 1)
+      const shocked = (t >= tBurn && t < tWeld1) || (t >= tBlister && t < tWood) || (t >= tWarn)
+      const activeHero = shocked ? heroShock : hero
+      hero.root.visible = !shocked; heroShock.root.visible = shocked
+      heroShadow.visible = true
       buddy1.root.visible = false; buddy2.root.visible = false
       torch.visible = false; sparkBall.visible = false; drill.visible = false
       plate.visible = false; heroSteak.sg.visible = false
-      grassFire.visible = false
+      grassFire.visible = false; impactRing.visible = false
       drumMat.transparent = false; drumMat.opacity = 1; lidMat.transparent = false; lidMat.opacity = 1
       drumMat.color.setHex(t < tPaint ? 0x7b8896 : 0x363d48)
       lidMat.color.setHex(t < tPaint ? 0x7b8896 : 0x363d48)
 
-      // Progressive drum assembly driven by spoken words!
+      // Progressive drum assembly + 0.0s hook drop + impact squash-stretch!
       const legLift = t >= tWeld1 ? ease(t, tWeld1, tLegs) : 0
-      grill.position.set(0, 0, 0)
+      const hookDrop = t < 0.48 ? (1 - spring(t, 0.0, 0.46)) * 1.45 : 0
+      const sqBounce = pulse(t, tBounce, tBounce + 0.22)
+      grill.position.set(0, hookDrop, 0)
+      grill.scale.set(1 + sqBounce * 0.08, 1 - sqBounce * 0.1, 1 + sqBounce * 0.08)
       body.position.y = R + legLift * LEG_H
       hinges.visible = t >= tHinge - 0.5
       hinges.scale.setScalar(t >= tHinge - 0.5 ? Math.max(0.01, spring(t, tHinge - 0.5, 0.45)) : 0.01)
@@ -534,75 +555,96 @@ export function build(world, story) {
       let cam = [2.6, 2.2, 5.2, 0, 0.9, 0], fov = 38, focus = [0, 0.9, 0], span = 3.5
 
       if (t < tLift) {
-        // BEAT 1: Pull back slightly so hero + full drum + steak arc ALL sit cleanly inside frame!
-        hero.set({
-          pelvis: [-1.18, 0.95, 0.55], yaw: -0.28, lean: 0.12 + pulse(t, tBounce - 0.2, tBounce + 0.2) * 0.2,
+        // BEAT 1 HOOK: 0.0s drum drops & squashes, hero winds up & hurls steak -> punch-in impact flash!
+        const windup = ease(t, 0.4, tBounce - 0.55)
+        const throwSwing = ease(t, tBounce - 0.55, tBounce - 0.2)
+        activeHero.set({
+          pelvis: [-1.18, 0.95, 0.55], yaw: -0.28, lean: mix(-0.12 * windup, 0.26, throwSwing),
           head: [0, 0.12, 0],
           hands: {
-            R: t < tBounce ? [-0.52, 1.2 + Math.sin(t * 4) * 0.12, 0.35] : [-0.68, 1.38, 0.55],
+            R: t < tBounce - 0.35
+              ? [-1.45 * windup - 0.65 * (1 - windup), 1.45, 0.72]
+              : t < tBounce
+              ? [-0.45, 1.38, 0.32]
+              : [-0.68, 1.44, 0.55],
             L: [-1.05, 0.92, 0.78],
           },
         })
         heroShadow.position.set(-1.18, 0, 0.55)
         if (t >= tBounce - 0.65 && t < tCut) {
           heroSteak.sg.visible = true
-          const p = keys(t, [[tBounce - 0.65, -0.62, 1.35, 0.3], [tBounce, 0, R * 2 + 0.08, 0.05], [tBounce + 0.45, 0.45, 1.65, 0.95], [tCut, 0.8, 0.08, 1.65]])
+          const p = keys(t, [[tBounce - 0.65, -0.58, 1.38, 0.3], [tBounce, 0, R * 2 + 0.08, 0.05], [tBounce + 0.45, 0.45, 1.72, 0.95], [tCut, 0.8, 0.08, 1.65]])
           heroSteak.sg.position.set(...p)
-          heroSteak.sg.rotation.set(t * 6, t * 3, 0)
+          heroSteak.sg.rotation.set(t * 7, t * 4, 0)
+        }
+        if (t >= tBounce && t < tBounce + 0.28) {
+          impactRing.visible = true
+          impactRing.position.set(0, R * 2 + 0.14, 0.06)
+          impactRing.rotation.set(-Math.PI / 2, 0, 0)
+          impactRing.scale.setScalar(0.5 + ramp(t, tBounce, tBounce + 0.28) * 2.1)
         }
         cam = keys(t, [
-          [0, 2.35, 2.45, 6.9, -0.32, 0.85, 0.15],
-          [tBounce, 1.85, 2.25, 5.9, -0.22, 0.92, 0.05],
+          [0, 2.7, 2.75, 7.6, -0.25, 0.85, 0.15],
+          [0.42, 2.05, 2.25, 6.2, -0.25, 0.85, 0.1],
+          [tBounce - 0.1, 1.75, 2.15, 5.4, -0.15, 0.94, 0.05],
+          [tBounce + 0.2, 2.05, 2.3, 5.9, -0.15, 0.94, 0.05],
           [tLid, 2.35, 2.55, 6.1, -0.1, 0.98, 0.0],
         ])
         fov = 40
       } else if (t < tCoal) {
         // BEAT 2: Clean rear 3/4 hinge shot pulled back enough to show full lid & both folding plates!
-        hero.root.visible = t < tDrop + 0.6; heroShadow.visible = hero.root.visible
-        hero.set({pelvis: [-1.15, 0.95, 0.85], yaw: -0.4, lean: 0.25, hands: {R: [-0.45, 1.25, 0.45], L: [-0.85, 1.15, 0.65]}})
+        activeHero.root.visible = t < tDrop + 0.6; heroShadow.visible = activeHero.root.visible
+        activeHero.set({pelvis: [-1.15, 0.95, 0.85], yaw: -0.4, lean: 0.25, hands: {R: [-0.45, 1.25, 0.45], L: [-0.85, 1.15, 0.65]}})
         heroShadow.position.set(-1.15, 0, 0.85)
         cam = keys(t, [
           [tLift, 2.35, 2.55, 6.1, 0, 0.95, 0],
-          [tDrop + 0.5, 2.95, 2.05, -3.5, 0, 0.78, -0.38],
+          [tDrop + 0.4, 2.95, 2.05, -3.5, 0, 0.78, -0.38],
           [tCoal, 2.55, 1.85, -3.15, 0, 0.78, -0.38],
         ])
         focus = [0, 0.78, -0.38]; span = 3.2
       } else if (t < tGlow) {
-        // BEAT 3: Grass burns -> hero crouches & welds 4 legs!
+        // BEAT 3: Grass burns (shocked!) -> hero crouches & welds 4 legs with bright spark pulse!
         torch.visible = t >= tWeld1 - 0.1
         sparkBall.visible = t >= tWeld1 && t < tLegs + 0.2
-        const crouch = t >= tWeld1 ? ease(t, tWeld1 - 0.2, tWeld1 + 0.2) : 0
-        hero.set({
+        if (sparkBall.visible) sparkBall.scale.setScalar(0.75 + 0.65 * Math.abs(Math.sin(t * 28)))
+        const crouch = t >= tWeld1 ? ease(t, tWeld1 - 0.15, tWeld1 + 0.15) : 0
+        activeHero.set({
           pelvis: [1.35, mix(0.95, 0.68, crouch), 0.75], yaw: -2.4, lean: mix(0.05, 0.42, crouch),
-          hands: {R: t >= tWeld1 ? [0.74, 0.55 + Math.sin(t * 9) * 0.08, 0.36] : [1.05, 1.65 + Math.sin(t * 14) * 0.15, 0.6], L: t >= tWeld1 ? [0.95, 0.72, 0.62] : [1.45, 1.62 + Math.cos(t * 14) * 0.15, 0.8]},
+          hands: {R: t >= tWeld1 ? [0.74, 0.55 + Math.sin(t * 11) * 0.08, 0.36] : [1.05, 1.65 + Math.sin(t * 18) * 0.16, 0.6], L: t >= tWeld1 ? [0.95, 0.72, 0.62] : [1.45, 1.62 + Math.cos(t * 18) * 0.16, 0.8]},
         })
         heroShadow.position.set(1.35, 0, 0.75)
         cam = keys(t, [
           [tCoal, 3.2, 1.45, 4.2, 0.35, 0.62, 0.1],
-          [tWeld1, 2.8, 1.1, 3.4, 0.55, 0.68, 0.15],
+          [tWeld1, 2.75, 1.05, 3.35, 0.55, 0.68, 0.15],
           [tGlow, 3.1, 1.65, 4.3, 0.3, 0.85, 0.1],
         ])
       } else if (t < tChoke) {
-        // BEAT 4: Glowing hot lid -> recoil -> wooden cool handle!
-        const recoil = ease(t, tBlister, tBlister + 0.25)
-        hero.set({
-          pelvis: [-0.95 - recoil * 0.25, 0.95, 1.45 + recoil * 0.15], yaw: -1.1, lean: -recoil * 0.18,
+        // BEAT 4: Glowing hot lid -> snap recoil + wide-eyed shock + blister flash!
+        const recoil = ease(t, tBlister, tBlister + 0.16)
+        activeHero.set({
+          pelvis: [-0.95 - recoil * 0.32, 0.95 + pulse(t, tBlister, tBlister + 0.24) * 0.14, 1.45 + recoil * 0.18], yaw: -1.1, lean: -recoil * 0.24,
           head: [0.15, -0.08, 0],
           hands: {
-            R: t < tBlister ? [-0.15, 1.38, 0.65] : t < tWood ? [-0.85, 1.55 + Math.sin(t * 18) * 0.08, 1.18] : [-0.25, 1.32, 0.72],
+            R: t < tBlister ? [-0.15, 1.38, 0.65] : t < tWood ? [-0.85, 1.58 + Math.sin(t * 22) * 0.1, 1.18] : [-0.25, 1.32, 0.72],
             L: [-1.15, 1.1, 1.2],
           },
         })
-        heroShadow.position.set(-0.95 - recoil * 0.25, 0, 1.45 + recoil * 0.15)
+        if (t >= tBlister && t < tBlister + 0.25) {
+          impactRing.visible = true
+          impactRing.position.set(-0.22, 1.38, 0.75)
+          impactRing.rotation.set(0, 0.5, 0)
+          impactRing.scale.setScalar(0.4 + ramp(t, tBlister, tBlister + 0.25) * 1.8)
+        }
+        heroShadow.position.set(-0.95 - recoil * 0.32, 0, 1.45 + recoil * 0.18)
         cam = keys(t, [
           [tGlow, 1.6, 2.0, 4.1, -0.1, 1.28, 0.35],
-          [tBlister, 1.2, 1.85, 3.3, -0.15, 1.32, 0.42],
+          [tBlister + 0.15, 1.1, 1.82, 3.15, -0.18, 1.32, 0.42],
           [tChoke, 1.9, 2.05, 3.9, 0.0, 1.25, 0.3],
         ])
         focus = [0, 1.2, 0.3]; span = 2.6
       } else if (t < tClose) {
         // BEAT 5: Worm's-eye under-barrel ash bucket (0% human — clean silhouette!)
-        hero.root.visible = false; heroShadow.visible = false
+        activeHero.root.visible = false; heroShadow.visible = false
         cam = keys(t, [
           [tChoke, 1.6, 0.42, 3.6, 0, 0.65, 0],
           [tAshCan, 1.1, 0.34, 2.9, 0, 0.55, 0],
@@ -611,7 +653,7 @@ export function build(world, story) {
         focus = [0, 0.6, 0]; span = 2.5
       } else if (t < tBurnt) {
         // BEAT 6: X-Ray cutaway side view showing coals & damper vents!
-        hero.root.visible = false; heroShadow.visible = false
+        activeHero.root.visible = false; heroShadow.visible = false
         drumMat.transparent = true; drumMat.opacity = 0.24
         lidMat.transparent = true; lidMat.opacity = 0.24
         cam = keys(t, [
@@ -622,10 +664,10 @@ export function build(world, story) {
         focus = [0, 1.1, 0]; span = 2.8
       } else if (t < tHeavy) {
         // BEAT 7: Elevated 45° macro straight onto burning coals & welded steel grate!
-        hero.root.visible = t >= tWeld2; heroShadow.visible = hero.root.visible
+        activeHero.root.visible = t >= tWeld2; heroShadow.visible = activeHero.root.visible
         torch.visible = t >= tWeld2 && t < tGrate + 0.15
         sparkBall.visible = t >= tWeld2 && t < tGrate - 0.15
-        hero.set({pelvis: [-1.45, 0.95, 0.85], yaw: -0.45, lean: 0.3, hands: {R: [-0.35, 1.22, 0.1], L: [-1.05, 1.15, 0.65]}})
+        activeHero.set({pelvis: [-1.45, 0.95, 0.85], yaw: -0.45, lean: 0.3, hands: {R: [-0.35, 1.22, 0.1], L: [-1.05, 1.15, 0.65]}})
         heroShadow.position.set(-1.45, 0, 0.85)
         if (t < tWeld2) {
           heroSteak.sg.visible = true
@@ -642,7 +684,7 @@ export function build(world, story) {
         // BEAT 8: Side tracking shot — buddies push, then wheels roll grill across yard!
         const pushing = t < tWheel
         const shift = GrillShift(t)
-        hero.set({
+        activeHero.set({
           pelvis: [-1.18 + shift, 0.95, 0.45], yaw: 0.0, lean: 0.35,
           hands: {R: [-0.7 + shift, 1.1, 0.2], L: [-0.7 + shift, 1.1, 0.48]},
           ...(pushing ? {} : walkCycle(t, 6.2, -1.18 + shift, 0.45, 0)),
@@ -661,7 +703,7 @@ export function build(world, story) {
         const hx = mix(-1.45, -0.35, approach), hz = mix(1.9, 1.38, approach)
         plate.visible = t < tShelf
         plate.position.set(hx + 0.35, 1.12, hz - 0.35)
-        hero.set({
+        activeHero.set({
           pelvis: [hx, 0.95, hz], yaw: -1.15, lean: 0.14,
           hands: {R: [hx + 0.22, 1.12, hz - 0.3], L: [hx + 0.48, 1.12, hz - 0.32]},
           ...(approach < 0.98 ? walkCycle(t, 6.0, hx, hz, -1.15) : {}),
@@ -676,7 +718,7 @@ export function build(world, story) {
         drill.visible = t >= tDrill && t < tCoil
         sparkBall.visible = t >= tDrill && t < tCoil - 0.3
         const wave = t >= tTherm - 0.3
-        hero.set({
+        activeHero.set({
           pelvis: [1.45, 0.95, 0.2], yaw: -2.05, lean: 0.05,
           head: [0.1, 0, 0],
           hands: {
@@ -695,15 +737,17 @@ export function build(world, story) {
         // BEAT 11: Wide pull-back — chemical hazard drum drops in, hero leaps back!
         grill.visible = false; grillShadow.visible = false
         hazard.visible = true; hazardShadow.visible = true
-        const dropY = (1 - spring(t, tWarn, 0.45)) * 2.8
+        const dropY = (1 - spring(t, tWarn, 0.38)) * 2.8
+        const sqHaz = pulse(t, tWarn + 0.18, tWarn + 0.42)
         hazard.position.set(0.85, dropY, 0.15)
+        hazard.scale.set(1 + sqHaz * 0.12, 1 - sqHaz * 0.14, 1 + sqHaz * 0.12)
         hazardShadow.position.set(0.85, 0, 0.15)
         toxPlume.update(t, true, 0, 1.3, 0, 1.55, 0.5)
-        const jump = ease(t, tWarn, tWarn + 0.7)
+        const jump = ease(t, tWarn, tWarn + 0.55)
         const hx = mix(-0.15, -1.05, jump)
-        hero.set({
-          pelvis: [hx, 0.95 + pulse(t, tWarn, tWarn + 0.35) * 0.22, 0.25], yaw: -0.5, lean: -0.18,
-          hands: {R: [hx + 0.18, 1.82 + Math.sin(t * 16) * 0.1, 0.48], L: [hx - 0.18, 1.82 + Math.cos(t * 16) * 0.1, 0.05]},
+        activeHero.set({
+          pelvis: [hx, 0.95 + pulse(t, tWarn, tWarn + 0.35) * 0.26, 0.25], yaw: -0.5, lean: -0.2,
+          hands: {R: [hx + 0.18, 1.84 + Math.sin(t * 18) * 0.12, 0.48], L: [hx - 0.18, 1.84 + Math.cos(t * 18) * 0.12, 0.05]},
         })
         heroShadow.position.set(hx, 0, 0.25)
         cam = keys(t, [
@@ -717,9 +761,18 @@ export function build(world, story) {
         return now >= tWheel ? ease(now, tWheel, tPlate - 0.3) * 1.9 : 0
       }
 
+      // Apply micro-shake on real physical impact beats!
+      const [sh1x, sh1y] = impactShake(t, 0.16, 0.07, 0.28)
+      const [sh2x, sh2y] = impactShake(t, tBounce, 0.11, 0.35)
+      const [sh3x, sh3y] = impactShake(t, tDrop, 0.10, 0.35)
+      const [sh4x, sh4y] = impactShake(t, tBlister, 0.10, 0.35)
+      const [sh5x, sh5y] = impactShake(t, tWarn + 0.18, 0.12, 0.4)
+      const sx = sh1x + sh2x + sh3x + sh4x + sh5x
+      const sy = sh1y + sh2y + sh3y + sh4y + sh5y
+
       camera.fov = fov
-      camera.position.set(cam[0], cam[1], cam[2])
-      camera.lookAt(cam[3], cam[4], cam[5])
+      camera.position.set(cam[0] + sx, cam[1] + sy, cam[2])
+      camera.lookAt(cam[3] + sx * 0.4, cam[4] + sy * 0.4, cam[5])
       aim(sun, focus, span)
     },
     overlay(c, t, camera, inset) {
