@@ -3,7 +3,7 @@ import {group, box, rod, rounded, solid, outline, lights, aim, projected, label,
 import {grass, planks, dirt, paving, metal} from './paint.js'
 import {person} from './person.js'
 import {keys, linear, ease, ramp, mix, pulse, spring} from './timing.js'
-import {createOrganicFlameCluster, createSmokePlume, createHalfBarrelMesh, createHazardDrum, drawClampedLabel, createSparkShower, createPaintSprayMist} from './parts.js'
+import {createOrganicFlameCluster, createSmokePlume, createHalfBarrelMesh, createHazardDrum, drawClampedLabel, createSparkShower, createPaintSprayMist, createSardinesSign, createPicnicSet, createImpactStarBurst, createChunkySmokeEmitter, createXrayThermometerDial, burstOvershoot} from './parts.js'
 
 // Drum Pemanggang — built on the exact why-it-works-shorts engine:
 // screen-space MSAA ink pass, 2-bone analytical IK person(), painted textures,
@@ -124,15 +124,24 @@ export function build(world, story) {
   const scorch = solid(world, new T.CircleGeometry(1.45, 28), scorchMat, [0, 0.004, 0], false)
   scorch.rotation.x = -Math.PI / 2
 
-  // Wooden fence behind yard (z = -4.2)
+  // Wooden fence behind yard (z = -4.2, 3.15m tall to push horizon up & keep open sky <= 1.2%)
   const fenceTex = planks([1, 1], '#c1844f', 5, '#5a3a26')
   const fenceMat = new T.MeshLambertMaterial({map: fenceTex})
   for (let i = -9; i <= 9; i++) {
-    const slat = box(world, [0.9, 2.35, 0.09], fenceMat, [i * 0.94, 1.175, -4.2], 0x4b3222)
+    const slat = box(world, [0.9, 3.15, 0.09], fenceMat, [i * 0.94, 1.575, -4.2], 0x4b3222)
     slat.layers.set(0)
   }
-  box(world, [19, 0.14, 0.14], 0x9b663a, [0, 0.55, -4.12], false)
-  box(world, [19, 0.14, 0.14], 0x9b663a, [0, 1.95, -4.12], false)
+  box(world, [19, 0.14, 0.14], 0x9b663a, [0, 0.85, -4.12], false)
+  box(world, [19, 0.14, 0.14], 0x9b663a, [0, 2.55, -4.12], false)
+
+  // Backyard picnic table + checkered cloth + mint-teal cooler (Ref 25.5s, 59.5s, 76.5s)
+  const picnicSet = createPicnicSet(world)
+  picnicSet.position.set(-2.45, 0, -2.65)
+  picnicSet.rotation.y = 0.28
+
+  // Iconic SARDINES sign (pops in during Beat 1 sardine-can cut!)
+  const sardinesSign = createSardinesSign(world)
+  sardinesSign.position.set(0.55, 2.15, -2.4)
 
   // House corner + window backdrop (gives strong scale & warmth)
   const house = group(world, [-4.8, 0, -6.2])
@@ -402,8 +411,11 @@ export function build(world, story) {
   const sawDisc = solid(grinder, new T.CylinderGeometry(0.11, 0.11, 0.016, 18), 0xcfd7e0, [0.12, 0, 0], false)
   sawDisc.rotation.x = Math.PI / 2
 
-  // Multi-particle world-space spark shower for cutting & welding!
+  // Multi-particle world-space spark shower + cartoon impact stars + dark smoke + 3D X-Ray thermometer dial!
   const sparks = createSparkShower(world, 12)
+  const impactStars = createImpactStarBurst(world, 5)
+  const darkSmoke = createChunkySmokeEmitter(world, {dark: true, count: 14})
+  const xrayDial = createXrayThermometerDial(world)
 
   const drill = group(hero.hand('R'), [0, 0.08, 0])
   box(drill, [0.14, 0.18, 0.09], 0x2c6db5, [0.02, 0.04, 0])
@@ -483,10 +495,13 @@ export function build(world, story) {
       const shocked = (t >= tBurn && t < tWeld1) || (t >= tBlister && t < tWood) || (t >= tWarn)
       const activeHero = shocked ? heroShock : hero
       hero.root.visible = !shocked; heroShock.root.visible = shocked
+      hero.root.position.y = 0; heroShock.root.position.y = 0
       heroShadow.visible = true
       buddy1.root.visible = false; buddy2.root.visible = false
       torch.visible = false; sprayCan.visible = false; grinder.visible = false; drill.visible = false
       sprayMist.update(t, false); sparks.update(t, false); cutGlow.visible = false
+      sardinesSign.visible = false; impactStars.root.visible = false
+      darkSmoke.update(t, false); xrayDial.root.visible = false
       plate.visible = false; heroSteak.sg.visible = false
       grassFire.visible = false; impactBurst.visible = false
       drumMat.transparent = false; drumMat.opacity = 1; lidMat.transparent = false; lidMat.opacity = 1
@@ -842,17 +857,46 @@ export function build(world, story) {
         return now >= tWheel ? ease(now, tWheel, tPlate - 0.3) * 1.9 : 0
       }
 
-      // Apply micro-shake on real physical impact beats!
+      // Cartoon 5-point yellow impact stars on key hits (Ref 25.5s & Beat 4 recoil)
+      if (t >= tBounce && t < tBounce + 0.48) impactStars.update(t, tBounce, [0, R * 2 + 0.25, 0.15])
+      else if (t >= tLegs && t < tLegs + 0.48) impactStars.update(t, tLegs, [0.55, 0.35, 0.35])
+      else if (t >= tBlister && t < tBlister + 0.48) impactStars.update(t, tBlister, [-0.22, 1.48, 0.78])
+      else if (t >= tWarn + 0.18 && t < tWarn + 0.66) impactStars.update(t, tWarn + 0.18, [0.85, 0.45, 0.45])
+
+      // Apply micro-shake + 60fps continuous handheld drift & high-3/4 sky clamp!
       const [sh1x, sh1y] = impactShake(t, 0.16, 0.07, 0.28)
       const [sh2x, sh2y] = impactShake(t, tBounce, 0.11, 0.35)
       const [sh3x, sh3y] = impactShake(t, tDrop, 0.10, 0.35)
       const [sh4x, sh4y] = impactShake(t, tBlister, 0.10, 0.35)
       const [sh5x, sh5y] = impactShake(t, tWarn + 0.18, 0.12, 0.4)
-      const sx = sh1x + sh2x + sh3x + sh4x + sh5x
-      const sy = sh1y + sh2y + sh3y + sh4y + sh5y
+      const sx = sh1x + sh2x + sh3x + sh4x + sh5x + Math.sin(t * 0.9) * 0.018
+      const sy = sh1y + sh2y + sh3y + sh4y + sh5y + Math.cos(t * 1.15) * 0.012
+
+      // Subtle 60fps breathing micro-motion so hero never freezes in holds (deterministic, never accumulates!)
+      if (activeHero.root.visible) {
+        activeHero.root.position.y = Math.sin(t * 2.6) * 0.012
+      }
+
+      // Beat 1 SARDINES pop-in sign (Ref 8.5s)
+      if (t >= tCut - 0.15 && t < tLift + 0.4) {
+        sardinesSign.visible = true
+        const scS = Math.max(0.05, burstOvershoot(t - (tCut - 0.15), 0.25, 0.083))
+        sardinesSign.scale.setScalar(scS)
+      }
+
+      // Beat 10 dark left smoke + floating 3D X-Ray thermometer dial (Ref 93.5s)
+      if (t >= tRib && t < tWarn) {
+        darkSmoke.update(t, true, -1.25, 1.05, -0.35, 2.35, 0.42)
+      }
+      if (t >= tCoil - 0.1 && t < tWarn) {
+        camera.position.set(cam[0] + sx, cam[1] + sy + 0.22, cam[2])
+        camera.lookAt(cam[3] + sx * 0.4, cam[4] + sy * 0.4, cam[5])
+        camera.updateMatrixWorld()
+        xrayDial.update(t, true, (t + 0.1) - tCoil, tempVal, camera.quaternion, [-0.08, 1.68, 0.45])
+      }
 
       camera.fov = fov
-      camera.position.set(cam[0] + sx, cam[1] + sy, cam[2])
+      camera.position.set(cam[0] + sx, cam[1] + sy + 0.22, cam[2])
       camera.lookAt(cam[3] + sx * 0.4, cam[4] + sy * 0.4, cam[5])
       aim(sun, focus, span)
     },
@@ -886,10 +930,10 @@ export function build(world, story) {
         arrow(c, a2, b2, '#ff7a59', 24)
       }
 
-      // Live PiP cutaway inset showing spinning bimetal coil!
+      // Clean floating X-ray thermometer callout pointing to 3D dial (replaces disconnected black HUD box!)
       if (t >= tCoil - 0.1 && t < tTherm + 0.5) {
-        inset(coilCam, 225, 165, 630, 480)
-        label(c, 'KUMPARAN', 540, 710, 74, '#ffc335', pop(t, tCoil))
+        const [dx, dy] = projected(xrayDial.root, camera, [0, 0.62, 0])
+        drawClampedLabel(c, 'KUMPARAN', dx, dy - 160, 74, '#ffc335', pop(t, tCoil), 72)
       }
 
       // Warning badge on finale (width-clamped: NEVER clips off right edge!)

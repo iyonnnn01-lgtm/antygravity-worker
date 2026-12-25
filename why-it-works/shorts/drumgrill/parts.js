@@ -303,3 +303,209 @@ export function createPaintSprayMist(parent, color = 0x262b33, count = 8) {
     },
   }
 }
+
+/**
+ * MOTION.md 0.25s action burst + 8.3% spring overshoot + smooth settle.
+ */
+export function burstOvershoot(localT, burstDur = 0.25, overshoot = 0.083) {
+  if (localT <= 0) return 0
+  if (localT < burstDur) {
+    const p = localT / burstDur
+    return 1 - Math.pow(1 - p, 3) + Math.sin(p * Math.PI) * overshoot * 1.35
+  }
+  const settle = Math.min((localT - burstDur) / 0.18, 1)
+  return 1 + (1 - settle) * overshoot * Math.cos(settle * Math.PI * 1.5)
+}
+
+/**
+ * Iconic SARDINES can sign (Ref 8.5s) — pops in when cutting the barrel open like a sardine can.
+ */
+export function createSardinesSign(parent) {
+  const root = group(parent, [0, 0, 0])
+  const tex = canvasTex(512, 256, (c, w, h) => {
+    c.fillStyle = '#d93829'
+    c.fillRect(0, 0, w, h)
+    c.strokeStyle = '#f2c14e'
+    c.lineWidth = 18
+    c.strokeRect(16, 16, w - 32, h - 32)
+    c.fillStyle = '#f2c14e'
+    c.font = '900 74px sans-serif'
+    c.textAlign = 'center'
+    c.fillText('SARDINES', w / 2, 102)
+    c.fillStyle = '#cfd8e3'
+    c.beginPath()
+    c.ellipse(w / 2, 174, 108, 24, 0, 0, Math.PI * 2)
+    c.fill()
+    c.strokeStyle = '#191413'
+    c.lineWidth = 6
+    c.stroke()
+  })
+  const sign = box(root, [1.22, 0.6, 0.14], new T.MeshLambertMaterial({map: tex}), [0, 0, 0], 0x191413)
+  outline(sign, 2.0)
+  root.visible = false
+  return root
+}
+
+/**
+ * Backyard picnic table with red-white checkered cloth + mint-teal cooler box (Ref 25.5s, 59.5s, 76.5s).
+ */
+export function createPicnicSet(parent) {
+  const root = group(parent, [0, 0, 0])
+  const clothTex = canvasTex(256, 256, (c) => {
+    for (let y = 0; y < 8; y++) {
+      for (let x = 0; x < 8; x++) {
+        c.fillStyle = (x + y) % 2 === 0 ? '#d63031' : '#f5f6fa'
+        c.fillRect(x * 32, y * 32, 32, 32)
+      }
+    }
+  })
+  const top = box(root, [1.8, 0.22, 1.0], new T.MeshLambertMaterial({map: clothTex}), [0, 0.78, 0], 0x191413)
+  outline(top, 1.8)
+  for (const lx of [-0.65, 0.65]) {
+    const leg = box(root, [0.12, 0.76, 0.88], 0xa66e46, [lx, 0.38, 0], 0x191413)
+    outline(leg, 1.6)
+  }
+  const cooler = group(root, [1.35, 0.22, 0.15])
+  const cBody = box(cooler, [0.64, 0.44, 0.42], 0x4ca6a8, [0, 0, 0], 0x191413)
+  const cLid = box(cooler, [0.68, 0.1, 0.46], 0xf4eee2, [0, 0.26, 0], 0x191413)
+  outline(cBody, 1.8); outline(cLid, 1.6)
+  return root
+}
+
+/**
+ * Cartoon 5-point yellow impact stars (Ref 25.5s & Beat 4 recoil).
+ */
+export function createImpactStarBurst(parent, count = 5) {
+  const shape = new T.Shape()
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? 0.15 : 0.065
+    const a = (i / 10) * Math.PI * 2 - Math.PI / 2
+    if (i === 0) shape.moveTo(Math.cos(a) * r, Math.sin(a) * r)
+    else shape.lineTo(Math.cos(a) * r, Math.sin(a) * r)
+  }
+  shape.closePath()
+  const geo = new T.ExtrudeGeometry(shape, {depth: 0.025, bevelEnabled: false})
+  const mat = new T.MeshBasicMaterial({color: 0xffd32a})
+  const root = group(parent, [0, 0, 0])
+  const stars = []
+  for (let i = 0; i < count; i++) {
+    const st = solid(root, geo, mat, [0, 0, 0], false)
+    outline(st, 1.8)
+    stars.push({
+      m: st,
+      angle: (i / count) * Math.PI * 2 + 0.35,
+      speed: 0.85 + (i % 3) * 0.32,
+      spin: (i % 2 === 0 ? 1 : -1) * 5.5,
+    })
+  }
+  root.visible = false
+  return {
+    root,
+    update(t, triggerT, pos = [0, 0, 0], dur = 0.48) {
+      const age = t - triggerT
+      root.visible = age >= 0 && age < dur
+      if (!root.visible) return
+      root.position.set(pos[0], pos[1], pos[2])
+      const p = age / dur
+      for (const s of stars) {
+        const r = burstOvershoot(age, 0.2, 0.083) * s.speed * 0.65
+        s.m.position.set(Math.cos(s.angle) * r, Math.sin(s.angle) * r * 0.72, 0)
+        s.m.rotation.z = age * s.spin
+        s.m.scale.setScalar(Math.max(0.05, (1 - p * 0.85) * 1.15))
+      }
+    },
+  }
+}
+
+/**
+ * Chunky cel-shaded icosahedron smoke emitter (light grey or dark left smoke, Ref 25.5s & 93.5s).
+ */
+export function createChunkySmokeEmitter(parent, {dark = false, count = 14} = {}) {
+  const root = group(parent, [0, 0, 0])
+  const mat = new T.MeshLambertMaterial({color: dark ? 0x4b4f56 : 0xcbd2d9})
+  const geo = new T.IcosahedronGeometry(0.17, 1)
+  const puffs = []
+  for (let i = 0; i < count; i++) {
+    const m = solid(root, geo, mat, [0, 0, 0], false)
+    m.layers.set(0) // MSAA ink pass outlines each puff cleanly in #191413
+    puffs.push({
+      m,
+      phase: i / count,
+      wx: ((i * 37) % 10 - 5) * 0.035,
+      wz: ((i * 53) % 10 - 5) * 0.025,
+    })
+  }
+  root.visible = false
+  return {
+    root,
+    update(t, active, x = 0, y = 1.2, z = 0, height = 2.0, rate = 0.45) {
+      root.visible = active
+      if (!active) return
+      root.position.set(x, y, z)
+      for (const p of puffs) {
+        const life = (t * rate + p.phase) % 1
+        p.m.position.set(
+          p.wx * (1 + life * 3.2) + Math.sin(t * 3 + life * 8) * 0.05,
+          life * height,
+          p.wz * (1 + life * 2.0)
+        )
+        const sc = Math.max(0.01, Math.sin(life * Math.PI) * (dark ? 1.45 : 1.1))
+        p.m.scale.setScalar(sc)
+        p.m.rotation.set(life * 2.2, life * 2.9, 0)
+      }
+    },
+  }
+}
+
+/**
+ * 3D floating X-Ray Thermometer Dial over the grill (Beat 10 / Ref 93.5s).
+ */
+export function createXrayThermometerDial(parent) {
+  const root = group(parent, [0, 0, 0])
+  const bezel = solid(root, new T.TorusGeometry(0.56, 0.065, 14, 36), 0x9aa5b1, [0, 0, 0], false)
+  outline(bezel, 1.8)
+  const face = solid(
+    root,
+    new T.CircleGeometry(0.54, 36),
+    new T.MeshBasicMaterial({color: 0xd9e2ec, transparent: true, opacity: 0.78}),
+    [0, 0, -0.02],
+    false
+  )
+  face.layers.set(1)
+
+  const pts = []
+  for (let i = 0; i <= 110; i++) {
+    const u = i / 110
+    const ang = u * Math.PI * 6.5
+    const r = 0.05 + u * 0.34
+    pts.push(new T.Vector3(Math.cos(ang) * r, Math.sin(ang) * r, 0.02))
+  }
+  const coil = solid(
+    root,
+    new T.TubeGeometry(new T.CatmullRomCurve3(pts), 88, 0.024, 8, false),
+    new T.MeshBasicMaterial({color: 0xff5e2b}),
+    [0, 0, 0],
+    false
+  )
+  coil.layers.set(1)
+
+  const needlePivot = group(root, [0, 0, 0.05])
+  const needle = box(needlePivot, [0.042, 0.42, 0.02], new T.MeshBasicMaterial({color: 0x191413}), [0, 0.16, 0], false)
+  needle.layers.set(1)
+
+  root.visible = false
+  return {
+    root,
+    update(t, active, age, tempVal, camQuat, pos = [0.0, 1.75, 0.42]) {
+      root.visible = active
+      if (!active) return
+      root.position.set(pos[0], pos[1], pos[2])
+      root.quaternion.copy(camQuat)
+      const popSc = Math.max(0.05, burstOvershoot(age, 0.25, 0.083))
+      root.scale.setScalar(popSc)
+      coil.rotation.z = -(tempVal - 0.5) * 1.4
+      coil.scale.setScalar(1 + tempVal * 0.08)
+      needlePivot.rotation.z = -(tempVal - 0.5) * 4.0 + Math.sin(t * 14) * 0.025
+    },
+  }
+}
