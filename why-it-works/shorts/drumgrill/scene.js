@@ -625,7 +625,7 @@ export function build(world, story) {
 
         const windup = ease(t, tBounce - 1.1, tBounce - 0.55)
         const throwSwing = ease(t, tBounce - 0.55, tBounce - 0.2)
-        const heroX = isCutting ? mix(-0.85, 0.25, cutSweep) : -1.18
+        const heroX = isCutting ? mix(-0.85, 0.25, cutSweep) : -1.02
         const heroZ = isCutting ? 0.88 : 0.55
         activeHero.set({
           pelvis: [heroX, 0.95, heroZ], yaw: isCutting ? -1.15 : -0.28,
@@ -658,12 +658,12 @@ export function build(world, story) {
           impactBurst.scale.setScalar(0.55 + ramp(t, tBounce, tBounce + 0.25) * 1.25)
         }
         cam = keys(t, [
-          [0, 2.7, 2.75, 7.6, -0.25, 0.85, 0.15],
-          [0.42, 2.05, 2.25, 6.2, -0.25, 0.85, 0.1],
-          [tPaint, 1.65, 2.05, 5.1, -0.15, 0.72, 0.25],
-          [tBounce - 0.1, 1.75, 2.15, 5.4, -0.15, 0.94, 0.05],
-          [tCut, 1.25, 1.75, 4.1, 0.0, 0.65, 0.35],
-          [tLid, 2.35, 2.55, 6.1, -0.1, 0.98, 0.0],
+          [0, 2.6, 2.75, 7.6, -0.35, 0.85, 0.15],
+          [0.42, 1.95, 2.25, 6.2, -0.35, 0.85, 0.1],
+          [tPaint, 1.55, 2.15, 5.85, -0.38, 0.78, 0.25],
+          [tBounce - 0.1, 1.65, 2.2, 5.95, -0.38, 0.94, 0.08],
+          [tCut, 1.25, 1.85, 4.45, -0.1, 0.72, 0.35],
+          [tLid, 2.35, 2.55, 6.1, -0.18, 0.98, 0.0],
         ])
         fov = 40
       } else if (t < tCoal) {
@@ -697,12 +697,14 @@ export function build(world, story) {
       } else if (t < tChoke) {
         // BEAT 4: Glowing hot lid -> snap recoil + wide-eyed shock + thin comic starburst (hero cleanly framed!)
         const recoil = ease(t, tBlister, tBlister + 0.16)
+        const hx4 = -0.78 - recoil * 0.18
+        const hz4 = 1.38 + recoil * 0.12
         activeHero.set({
-          pelvis: [-0.95 - recoil * 0.28, 0.95 + pulse(t, tBlister, tBlister + 0.24) * 0.12, 1.45 + recoil * 0.15], yaw: -1.1, lean: -recoil * 0.22,
+          pelvis: [hx4, 0.95 + pulse(t, tBlister, tBlister + 0.24) * 0.12, hz4], yaw: -0.95, lean: -recoil * 0.2,
           head: [0.15, -0.08, 0],
           hands: {
-            R: t < tBlister ? [-0.15, 1.38, 0.65] : t < tWood ? [-0.85, 1.58 + Math.sin(t * 22) * 0.1, 1.18] : [-0.25, 1.32, 0.72],
-            L: [-1.15, 1.1, 1.2],
+            R: t < tBlister ? [-0.15, 1.38, 0.65] : t < tWood ? [-0.68, 1.58 + Math.sin(t * 22) * 0.1, 1.12] : [-0.25, 1.32, 0.72],
+            L: [hx4 - 0.18, 1.1, hz4 - 0.18],
           },
         })
         if (t >= tBlister && t < tBlister + 0.24) {
@@ -711,11 +713,11 @@ export function build(world, story) {
           impactBurst.rotation.set(0, 0.5, t * 10)
           impactBurst.scale.setScalar(0.5 + ramp(t, tBlister, tBlister + 0.24) * 1.15)
         }
-        heroShadow.position.set(-0.95 - recoil * 0.28, 0, 1.45 + recoil * 0.15)
+        heroShadow.position.set(hx4, 0, hz4)
         cam = keys(t, [
-          [tGlow, 2.05, 2.15, 5.2, -0.45, 1.25, 0.55],
-          [tBlister + 0.15, 1.85, 2.05, 4.85, -0.55, 1.22, 0.65],
-          [tChoke, 2.05, 2.1, 4.9, -0.35, 1.22, 0.45],
+          [tGlow, 2.05, 2.15, 5.6, -0.58, 1.22, 0.55],
+          [tBlister + 0.15, 1.85, 2.05, 5.45, -0.68, 1.22, 0.65],
+          [tChoke, 2.05, 2.1, 5.3, -0.45, 1.22, 0.45],
         ])
         focus = [0, 1.2, 0.3]; span = 2.8
       } else if (t < tClose) {
@@ -763,33 +765,33 @@ export function build(world, story) {
         const pushing = t < tWheel
         const shift = GrillShift(t)
         activeHero.set({
-          pelvis: [-1.18 + shift, 0.95, 0.45], yaw: 0.0, lean: 0.35,
-          hands: {R: [-0.7 + shift, 1.1, 0.2], L: [-0.7 + shift, 1.1, 0.48]},
-          ...(pushing ? {} : walkCycle(t, 6.2, -1.18 + shift, 0.45, 0)),
+          pelvis: [-1.15 + shift, 0.95, 0.72], yaw: -0.15, lean: 0.3,
+          hands: {R: [-0.68 + shift, 1.12, 0.45], L: [-0.68 + shift, 1.12, 0.72]},
+          ...(pushing ? {} : walkCycle(t, 6.2, -1.15 + shift, 0.72, -0.15)),
         })
-        heroShadow.position.set(-1.18 + shift, 0, 0.45)
+        heroShadow.position.set(-1.15 + shift, 0, 0.72)
         if (t >= tFriends - 0.4 && t < tAxle) {
           buddy1.root.visible = true; buddy2.root.visible = true
           buddy1.set({pelvis: [-1.72, 0.95, 0.1], yaw: 0.0, lean: 0.38, hands: {R: [-1.2, 1.12, -0.05], L: [-1.2, 1.12, 0.22]}})
           buddy2.set({pelvis: [-1.68, 0.95, 0.85], yaw: 0.0, lean: 0.34, hands: {R: [-1.15, 1.1, 0.72], L: [-1.15, 1.1, 0.98]}})
         }
-        cam = [0.25 + shift * 0.9, 1.95, 6.2, 0.1 + shift * 0.9, 1.0, 0.0]
+        cam = [-0.55 + shift * 0.9, 2.05, 6.4, -0.2 + shift * 0.9, 1.0, 0.15]
         fov = 40; focus = [shift, 0.95, 0]; span = 4.8
       } else if (t < tRib) {
-        // BEAT 9: Front-left close-up approaching & setting plate flat onto wooden shelf!
+        // BEAT 9: Reference-matched left stance — hero stands cleanly left of grill reaching to front shelf & blue plate!
         const approach = ease(t, tPlate - 0.2, tBoard)
-        const hx = mix(-1.45, -0.35, approach), hz = mix(1.9, 1.38, approach)
+        const hx = mix(-1.55, -1.25, approach), hz = mix(1.15, 0.72, approach)
         plate.visible = t < tShelf
-        plate.position.set(hx + 0.35, 1.12, hz - 0.35)
+        plate.position.set(hx + 0.48, 1.12, hz + 0.05)
         activeHero.set({
-          pelvis: [hx, 0.95, hz], yaw: -1.15, lean: 0.14,
-          hands: {R: [hx + 0.22, 1.12, hz - 0.3], L: [hx + 0.48, 1.12, hz - 0.32]},
-          ...(approach < 0.98 ? walkCycle(t, 6.0, hx, hz, -1.15) : {}),
+          pelvis: [hx, 0.95, hz], yaw: -0.25, lean: 0.12,
+          hands: {R: [hx + 0.48, 1.14, hz + 0.02], L: [hx + 0.35, 1.1, hz + 0.24]},
+          ...(approach < 0.98 ? walkCycle(t, 6.0, hx, hz, -0.25) : {}),
         })
         heroShadow.position.set(hx, 0, hz)
         cam = keys(t, [
-          [tPlate, -2.1, 2.25, 4.9, 0.0, 1.15, 0.35],
-          [tShelf, -1.45, 2.05, 4.0, -0.1, 1.2, 0.45],
+          [tPlate, -1.35, 2.35, 5.6, -0.25, 1.15, 0.25],
+          [tShelf, -0.95, 2.2, 4.9, -0.15, 1.18, 0.35],
         ])
       } else if (t < tWarn) {
         // BEAT 10: Reverse 3/4 climax — hero cleanly on RIGHT of closed drum (stays well inside right edge!)
@@ -798,18 +800,18 @@ export function build(world, story) {
         sparks.update(t, t >= tDrill && t < tCoil - 0.2, [0.0, 1.52, 0.32])
         const wave = t >= tTherm - 0.3
         activeHero.set({
-          pelvis: [1.32, 0.95, 0.2], yaw: -2.05, lean: 0.05,
+          pelvis: [1.14, 0.95, 0.24], yaw: -2.05, lean: 0.05,
           head: [0.1, 0, 0],
           hands: {
-            R: drill.visible ? [0.16, 1.55, 0.35] : wave ? [1.18, 1.78 + Math.sin(t * 14) * 0.12, 0.42] : [1.22, 1.0, 0.42],
-            L: wave ? [1.5, 1.75 + Math.cos(t * 14) * 0.12, 0.05] : [1.45, 1.02, -0.02],
+            R: drill.visible ? [0.16, 1.55, 0.35] : wave ? [1.02, 1.78 + Math.sin(t * 14) * 0.12, 0.42] : [1.04, 1.0, 0.42],
+            L: wave ? [1.32, 1.75 + Math.cos(t * 14) * 0.12, 0.08] : [1.28, 1.02, 0.02],
           },
         })
-        heroShadow.position.set(1.32, 0, 0.2)
+        heroShadow.position.set(1.14, 0, 0.24)
         cam = keys(t, [
-          [tRib, 1.45, 2.55, 5.6, 0.55, 1.25, 0.0],
-          [tDrill, 1.05, 2.25, 4.4, 0.35, 1.4, 0.15],
-          [tWarn, 1.7, 2.45, 5.3, 0.55, 1.25, 0.0],
+          [tRib, 1.35, 2.55, 5.8, 0.45, 1.25, 0.0],
+          [tDrill, 1.05, 2.25, 4.8, 0.35, 1.4, 0.15],
+          [tWarn, 1.55, 2.45, 5.6, 0.45, 1.25, 0.0],
         ])
         fov = 40; focus = [0.4, 1.2, 0]; span = 3.8
       } else {
