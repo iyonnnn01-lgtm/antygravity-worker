@@ -3,7 +3,7 @@ import {group, box, rod, rounded, solid, outline, lights, aim, projected, label,
 import {grass, planks, dirt, paving, metal} from './paint.js'
 import {person} from './person.js'
 import {keys, linear, ease, ramp, mix, pulse, spring} from './timing.js'
-import {createOrganicFlameCluster, createSmokePlume, createHalfBarrelMesh, createHazardDrum, drawClampedLabel} from './parts.js'
+import {createOrganicFlameCluster, createSmokePlume, createHalfBarrelMesh, createHazardDrum, drawClampedLabel, createSparkShower, createPaintSprayMist} from './parts.js'
 
 // Drum Pemanggang — built on the exact why-it-works-shorts engine:
 // screen-space MSAA ink pass, 2-bone analytical IK person(), painted textures,
