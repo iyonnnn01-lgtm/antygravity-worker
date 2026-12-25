@@ -30,6 +30,7 @@ def main() -> None:
 
     include_files = [
         "CLAUDE.md",
+        "AGENTS.md",
         "STYLE.md",
         "MOTION.md",
         "CRAFT.md",
@@ -41,6 +42,7 @@ def main() -> None:
         "scripts/check_framing_occlusion.py",
         "scripts/qa_audit.py",
         "scripts/transcribe_whisper.py",
+        ".github/workflows/preview-stills.yml",
         ".github/workflows/render-bundle.yml",
     ]
     include_dirs = [
