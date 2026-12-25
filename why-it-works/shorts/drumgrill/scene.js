@@ -141,7 +141,7 @@ export function build(world, story) {
 
   // Iconic SARDINES sign (pops in during Beat 1 sardine-can cut!)
   const sardinesSign = createSardinesSign(world)
-  sardinesSign.position.set(0.55, 2.15, -2.4)
+  sardinesSign.position.set(0.05, 2.25, -2.4)
 
   // House corner + window backdrop (gives strong scale & warmth)
   const house = group(world, [-4.8, 0, -6.2])
@@ -495,7 +495,6 @@ export function build(world, story) {
       const shocked = (t >= tBurn && t < tWeld1) || (t >= tBlister && t < tWood) || (t >= tWarn)
       const activeHero = shocked ? heroShock : hero
       hero.root.visible = !shocked; heroShock.root.visible = shocked
-      hero.root.position.y = 0; heroShock.root.position.y = 0
       heroShadow.visible = true
       buddy1.root.visible = false; buddy2.root.visible = false
       torch.visible = false; sprayCan.visible = false; grinder.visible = false; drill.visible = false
@@ -805,8 +804,8 @@ export function build(world, story) {
         })
         heroShadow.position.set(hx, 0, hz)
         cam = keys(t, [
-          [tPlate, -1.35, 2.35, 5.6, -0.25, 1.15, 0.25],
-          [tShelf, -0.95, 2.2, 4.9, -0.15, 1.18, 0.35],
+          [tPlate, -1.45, 2.35, 5.8, -0.45, 1.15, 0.25],
+          [tShelf, -1.15, 2.2, 5.2, -0.35, 1.18, 0.35],
         ])
       } else if (t < tWarn) {
         // BEAT 10: Reverse 3/4 climax — hero cleanly on RIGHT of closed drum (stays well inside right edge!)
@@ -872,9 +871,9 @@ export function build(world, story) {
       const sx = sh1x + sh2x + sh3x + sh4x + sh5x + Math.sin(t * 0.9) * 0.018
       const sy = sh1y + sh2y + sh3y + sh4y + sh5y + Math.cos(t * 1.15) * 0.012
 
-      // Subtle 60fps breathing micro-motion so hero never freezes in holds (deterministic, never accumulates!)
+      // Subtle 60fps breathing micro-motion so hero never freezes in holds (activeHero.set() resets root.position every frame)
       if (activeHero.root.visible) {
-        activeHero.root.position.y = Math.sin(t * 2.6) * 0.012
+        activeHero.root.position.y += Math.sin(t * 2.6) * 0.012
       }
 
       // Beat 1 SARDINES pop-in sign (Ref 8.5s)
@@ -886,13 +885,13 @@ export function build(world, story) {
 
       // Beat 10 dark left smoke + floating 3D X-Ray thermometer dial (Ref 93.5s)
       if (t >= tRib && t < tWarn) {
-        darkSmoke.update(t, true, -1.25, 1.05, -0.35, 2.35, 0.42)
+        darkSmoke.update(t, true, -0.78, 1.05, -0.35, 2.35, 0.42)
       }
       if (t >= tCoil - 0.1 && t < tWarn) {
         camera.position.set(cam[0] + sx, cam[1] + sy + 0.22, cam[2])
         camera.lookAt(cam[3] + sx * 0.4, cam[4] + sy * 0.4, cam[5])
         camera.updateMatrixWorld()
-        xrayDial.update(t, true, (t + 0.1) - tCoil, tempVal, camera.quaternion, [-0.08, 1.68, 0.45])
+        xrayDial.update(t, true, (t + 0.1) - tCoil, tempVal, camera.quaternion, [-0.08, 1.62, 0.72])
       }
 
       camera.fov = fov
